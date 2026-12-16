@@ -117,10 +117,13 @@ jobs:
         if: steps.appcache.outputs.cache-hit != 'true'
         run: |
           mkdir -p build/meta
+          # Not "the first folder": pod install also makes ios/build.
+          APPDIR="$(dirname "$(find ios -name AppDelegate.swift -not -path '*/Pods/*' -not -path 'ios/build/*' | head -1)")/"
+          echo "app folder: $APPDIR"
           cp ios/Podfile.lock build/meta/
-          cp "$(ls -d ios/*/ | grep -v Pods | head -1)AppDelegate.swift" build/meta/
-          cp "$(ls -d ios/*/ | grep -v Pods | head -1)Info.plist" build/meta/
-          cp "$(ls -d ios/*/ | grep -v Pods | head -1)"*.entitlements build/meta/ 2>/dev/null || true
+          cp "${APPDIR}AppDelegate.swift" build/meta/
+          cp "${APPDIR}Info.plist" build/meta/
+          cp "$APPDIR"*.entitlements build/meta/ 2>/dev/null || true
           cp ios/Pods/Target\ Support\ Files/Pods-*/ExpoModulesProvider.swift build/meta/ 2>/dev/null || cp "$(find ios -name ExpoModulesProvider.swift | head -1)" build/meta/ 2>/dev/null || true
           ls build/meta
 
