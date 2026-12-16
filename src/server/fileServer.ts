@@ -70,16 +70,35 @@ export function createFileServer(native: NativeServer, randomBytes: (count: numb
     dropPage();
   };
 
+  let token = '';
+  const at = (ip: string, port: number): ServerInfo => ({ ip, port, baseUrl: `http://${ip}:${port}/${token}` });
+  /** The address people typed on the TV is dead, so is the page. */
+  const movedTo = (port: number) => {
+    if (!info || port === info.port) return;
+    info = at(info.ip, port);
+    if (page) native.closePage();
+    dropPage();
+  };
+  native.addListener('onPort', ({ port }) => movedTo(port));
+
   return {
     start: () =>
       inTurn(async () => {
-        if (info && native.lanIp() === info.ip) return info;
+        if (info) {
+          const ip = native.lanIp();
+          if (ip === null) throw new NoWifiError(); // the links may come back to life with the same address
+          const port = ip === info.ip ? await native.check() : null;
+          if (port !== null) {
+            movedTo(port);
+            return info;
+          }
+        }
         forget(); // another network: every old link is dead anyway
-        const token = tokenFrom(randomBytes(16));
+        token = tokenFrom(randomBytes(16));
         const started = await native.start(token);
         if (!started) throw new NoWifiError();
         pageCode = pageCodeFrom(randomBytes);
-        info = { ...started, baseUrl: `http://${started.ip}:${started.port}/${token}` };
+        info = at(started.ip, started.port);
         return info;
       }),
 

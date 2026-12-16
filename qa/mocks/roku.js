@@ -90,8 +90,8 @@ async function startRoku({ host = '127.0.0.1', ports = {}, ...quirks } = {}) {
   return {
     tv, q,
     portMap: () => ({ 8060: used.ecp }),
-    openBox: (text = '') => void (tv.box = text),
-    closeBox: () => void (tv.box = null),
+    openBox: async (text = '') => void (tv.box = text),
+    closeBox: async () => void (tv.box = null),
     forgetPhones: () => {},
     open: () => plug.open(),
     cut: () => plug.cut(),

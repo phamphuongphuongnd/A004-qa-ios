@@ -1,6 +1,7 @@
 import type { LanNetwork, WifiState } from '@/net/types';
 
 import { AwakeClock } from '../dlna/awakeClock';
+import { LOST_MS } from '../lost';
 import {
   TargetError,
   type EndReason,
@@ -25,8 +26,6 @@ export interface SessionDeps {
   now?: () => number;
 }
 
-/** §3.7, counted while the app is awake. */
-export const LOST_MS = 30_000;
 const LOAD_TIMEOUT_MS = 30_000;
 const SEEK_SETTLE_MS = 3_000;
 const VOLUME_SETTLE_MS = 1_500;
@@ -461,7 +460,7 @@ export class CastSession implements TargetSession {
     this.set({ connection: 'connected' });
   }
 
-  /** The SDK gave up before our 30 seconds did. The player on the TV is usually still there: join it again. */
+  /** The SDK gave up before we did. The player on the TV is usually still there: join it again. */
   private async rejoin(): Promise<void> {
     if (this.rejoining) return;
     this.rejoining = true;

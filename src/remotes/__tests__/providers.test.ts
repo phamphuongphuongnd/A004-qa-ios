@@ -83,8 +83,7 @@ describe.each(BRANDS)('%s', (brand) => {
   it('types Vietnamese and emoji into the open box, adds, deletes one, confirms', async () => {
     const { mock, join } = await paired(brand);
     const c = await join();
-    mock.openBox('');
-    await sleep(40);
+    await mock.openBox('');
     expect(await c.sendText('Phở Hà Nội')).toBe(brand === 'lg' ? 'sent' : 'unknown');
     await c.sendText(' 🍜ệ');
     const box = () => (typeof mock.tv.box === 'string' ? mock.tv.box : mock.tv.box?.text);
@@ -231,12 +230,10 @@ describe('Samsung only', () => {
     const { mock, join } = await paired('samsung');
     const c = await join();
     await c.sendText('lost'); // Nothing said yet: sent, and nothing claimed.
-    mock.openBox('đã có');
-    await sleep(40);
+    await mock.openBox('đã có');
     await c.sendText(' thêm');
     await eventually(() => mock.tv.box === 'đã có thêm');
-    mock.closeBox();
-    await sleep(40);
+    await mock.closeBox();
     expect(await c.sendText('x')).toBe('noTextBox');
   });
   it('a TV that does not tell its apps: the popular ones; not there = false', async () => {
@@ -311,8 +308,7 @@ describe('LG only', () => {
     const c = await join();
     expect(c.features.text).toBe('confirmed');
     expect(await c.sendText('x')).toBe('noTextBox');
-    mock.openBox('');
-    await sleep(40);
+    await mock.openBox('');
     expect(await c.sendText('x')).toBe('sent');
     c.close();
     mock.q.keyboard = false;
@@ -391,6 +387,8 @@ describe('Android TV only', () => {
     const heard: boolean[] = [];
     c.subscribe((on) => heard.push(on));
     mock.q.silent = true;
+    // What was still on its way would count as a sign of life after the jump of the clock.
+    await sleep(200);
     const now = Date.now();
     const clock = jest.spyOn(Date, 'now').mockImplementation(() => now + 17_000);
     await new Promise((r) => setTimeout(r, 2200));
@@ -406,7 +404,7 @@ describe('Android TV only', () => {
     const key = c.press('down');
     await sleep(200);
     expect(mock.tv.keys).toEqual([]);
-    mock.openBox('');
+    void mock.openBox('');
     await key;
     clock.mockRestore();
     await eventually(() => mock.tv.keys.length === 1);

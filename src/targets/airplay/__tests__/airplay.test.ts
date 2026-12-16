@@ -182,7 +182,7 @@ describe('playing', () => {
 });
 
 describe('the receiver leaves', () => {
-  it('comes back within 30 seconds: goes on playing', async () => {
+  it('comes back in time: goes on playing', async () => {
     const { session, ios } = await start();
     await outcome(session.load(request()));
     ios.status({ positionMs: 4_000 });
@@ -207,12 +207,12 @@ describe('the receiver leaves', () => {
     expect(ios.log).toEqual([]);
   });
 
-  it('for good: lost after 30 seconds awake', async () => {
+  it('for good: lost after 60 seconds awake', async () => {
     const { session, ios } = await start();
     ios.setRoute({ active: false, reason: 'gone' });
     await tick(10_000);
     jest.setSystemTime(Date.now() + 600_000);
-    await tick(15_000);
+    await tick(45_000);
     expect(session.getState().connection).toBe('reconnecting');
     await tick(8_000);
     expect(session.getState()).toMatchObject({ connection: 'ended', endReason: 'lost' });

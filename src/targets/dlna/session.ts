@@ -2,6 +2,7 @@ import type { UpnpDevice } from '@/net/upnp/device';
 import { urlParts } from '@/net/upnp/url';
 import type { LanNetwork, WifiState } from '@/net/types';
 
+import { LOST_MS } from '../lost';
 import {
   TargetError,
   type EndReason,
@@ -29,8 +30,6 @@ export interface SessionDeps {
 
 /** This much of the film played after a silence: the TV reads the file again. */
 const GAP_OVER_MS = 15_000;
-/** §3.7 */
-const LOST_MS = 30_000;
 /** The TV took the file but never started it. */
 const LOAD_TIMEOUT_MS = 30_000;
 /** How long a seek may be refused with "not now" before it counts as "never". */
@@ -42,6 +41,10 @@ const START_SETTLE_MS = 2_500;
 const START_TRIES = 3;
 /** Positions are whole seconds read once a second, so the last one seen is up to this much before the end. */
 const END_MARGIN_MS = 2_500;
+/** Polls come once a second, and so do the steps of most TVs: the same place twice means nothing. */
+const STUCK_POLLS = 5;
+/** Kodi waits up to twice 30 s for a sender that is gone. */
+const HANG_MS = 70_000;
 const PHOTO_SETTLE_MS = 5_000;
 
 /** The item on the TV and what has been observed about it. */
@@ -73,6 +76,13 @@ interface Playing {
   gap: number | null;
   /** Position 0, this many times in a row. */
   zeroPolls: number;
+  /** "Playing" at exactly the same place, this many times in a row: the TV hangs, usually on a file whose sender is gone. */
+  stuckPolls: number;
+  lastReported: number | undefined;
+  /** The TV was seen near the place asked for. Until then its position may still be that of the file before. */
+  arrived: boolean;
+  /** Loaded a second time because the TV hung; once is enough. */
+  again: boolean;
   photoStopped: boolean;
   done: boolean;
 }
@@ -104,6 +114,8 @@ export class DlnaSession implements TargetSession {
   private searchedAt = 0;
   private readonly ended = new AbortController();
   private networkId: string | undefined;
+  /** The TV has not obeyed Stop yet. */
+  private stopDue = false;
   private readonly offWifi: () => void;
   private polls = 0;
   private wantVolume: number | null = null;
@@ -160,6 +172,7 @@ export class DlnaSession implements TargetSession {
   async load(request: LoadRequest): Promise<void> {
     this.mustBeOpen();
     const generation = ++this.generation;
+    this.stopDue = false; // the new film replaces the old one
     const now = this.clock.awake();
     const before = this.playing;
     // Kodi shows a photo on top of a song and lets the song play on.
@@ -181,6 +194,10 @@ export class DlnaSession implements TargetSession {
       errorPolls: 0,
       gap: null,
       zeroPolls: 0,
+      stuckPolls: 0,
+      lastReported: undefined,
+      arrived: false,
+      again: false,
       photoStopped: false,
       done: false,
     };
@@ -257,18 +274,33 @@ export class DlnaSession implements TargetSession {
     this.schedule(300);
   }
 
+  /**
+   * Over for the user at once. A TV still waiting for a lost download can take a minute to obey (Kodi), while it answers
+   * everything else: no reason for an error or "Reconnecting". The polls see whether it is there, and ask again.
+   */
   async stop(): Promise<void> {
     this.mustBeOpen();
-    this.generation++;
+    const generation = ++this.generation;
     this.playing = null;
     this.set({ player: 'idle', positionMs: 0, durationMs: undefined, error: undefined });
-    await this.command(async () => {
-      try {
-        await this.renderer.stop();
-      } catch (e) {
-        if (!isFault(e)) throw e; // "not possible now" = it is stopped already
-      }
-    });
+    const late = await this.run(() => this.sendStop());
+    if (generation !== this.generation || this.closed) return;
+    this.stopDue = late;
+    if (late) this.schedule(0);
+  }
+
+  /** true = no answer in time. */
+  private async sendStop(): Promise<boolean> {
+    if (this.closed) return false;
+    this.lastAttemptAt = this.now();
+    try {
+      await this.renderer.stop();
+    } catch (e) {
+      if (isSilence(e)) return true;
+      if (!isFault(e)) throw toTargetError(e); // a fault, "not possible now" = it is stopped already
+    }
+    this.onAlive();
+    return false;
   }
 
   /** Dragging a slider: values that pile up are skipped, the last one is sent. */
@@ -395,6 +427,7 @@ export class DlnaSession implements TargetSession {
         if (this.seekUnits[0] !== unit) this.seekUnits = [unit, ...this.seekUnits.filter((u) => u !== unit)];
         const now = this.clock.awake();
         const start = p.pendingSeek !== null;
+        if (!start) p.arrived = true; // the user chose this place
         p.settling = { from: p.position.ms, to: ms, since: now, until: now + (start ? START_SETTLE_MS : SEEK_SETTLE_MS), start };
         p.position = { ...p.position, ms, at: this.now() };
         p.pendingSeek = null;
@@ -419,7 +452,7 @@ export class DlnaSession implements TargetSession {
   }
 
   private interval(): number {
-    if (this.silentSince !== null) return 2_000;
+    if (this.silentSince !== null || this.stopDue) return 2_000;
     switch (this.state.player) {
       case 'loading':
       case 'playing':
@@ -451,6 +484,7 @@ export class DlnaSession implements TargetSession {
       if (this.polls++ % 5 === 0 || this.volumeCheck) await this.readVolume();
       if (this.closed) return;
       this.onAlive();
+      if (this.stopDue && !this.playing) this.stopDue = t.state !== 'STOPPED' && t.state !== 'NO_MEDIA_PRESENT' && (await this.sendStop());
       if (p && !p.done && generation === this.generation) {
         if (await this.askAgain(p, t.state)) return;
         this.observe(p, t.state, t.error, where);
@@ -571,6 +605,12 @@ export class DlnaSession implements TargetSession {
     const ms = reported ?? p.position.ms + (p.position.running && running ? now - p.position.at : 0);
     const s = p.settling;
     if (p.request.item.kind === 'photo') return;
+    p.stuckPolls = running && reported && reported === p.lastReported ? p.stuckPolls + 1 : 0;
+    if (reported !== undefined && p.lastReported !== undefined && reported !== p.lastReported) {
+      const ahead = reported - p.request.startMs;
+      if (ahead >= -5_000 && ahead <= 5_000 + (awake - (p.startedAt ?? awake))) p.arrived = true;
+    }
+    p.lastReported = reported;
     // "Playing, at 0" once, in the middle: it is just ending, and the film would look cut off at 0. Twice is the truth.
     p.zeroPolls = reported === 0 ? p.zeroPolls + 1 : 0;
     if (reported === 0 && p.moved && !s && p.zeroPolls < 2) return;
@@ -620,14 +660,21 @@ export class DlnaSession implements TargetSession {
       return;
     }
     if (p.gap !== null) return this.reload(p);
-    if (p.errorPolls >= 2 || (!p.moved && awake - p.startedAt < 10_000)) return this.fail('unknown');
+    // "Playing" for a while, always at 0: the TV was still busy with the file before, and dropped this one.
+    const neverRan = !p.moved && p.lastReported === 0 && awake - p.startedAt >= 10_000 && awake - p.acceptedAt < HANG_MS;
+    if ((p.stuckPolls >= STUCK_POLLS || neverRan) && !p.again) {
+      this.reload(p);
+      if (this.playing) this.playing.again = true;
+      return;
+    }
+    if (p.errorPolls >= 2 || neverRan || (!p.moved && awake - p.startedAt < 10_000)) return this.fail('unknown');
     // Seen once, it can be a hiccup while the TV jumps or buffers.
     if (p.stoppedPolls >= 2) this.close('takenOver');
   }
 
-  /** §3.7: back within 30 seconds → go on at the same place. */
+  /** §3.7: back in time → go on at the same place. */
   private reload(p: Playing): void {
-    const startMs = p.request.item.kind === 'photo' ? 0 : (p.pendingSeek?.ms ?? p.position.ms);
+    const startMs = p.request.item.kind === 'photo' ? 0 : (p.pendingSeek?.ms ?? (p.arrived ? p.position.ms : p.request.startMs));
     void this.load({ ...p.request, startMs, durationMs: p.durationMs }).catch(() => {}); // load() reports it in the state
   }
 

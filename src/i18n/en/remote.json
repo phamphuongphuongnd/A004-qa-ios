@@ -1,1 +1,106 @@
-{}
+{
+  "s23": {
+    "emptyTitle": "Control your TV from here",
+    "emptyBody": "Works with Samsung, LG, Android TV, Google TV, Roku and Fire TV.",
+    "connected": "Connected",
+    "connecting": "Connecting…",
+    "beta": "Beta",
+    "betaNote": "We haven’t tested this brand on a real TV yet. Some buttons may not work.",
+    "hideNote": "Hide this note",
+    "powerNote": "Turning on may not work if your TV switches off Wi-Fi.",
+    "keys": {
+      "power": "Power",
+      "up": "Up",
+      "down": "Down",
+      "left": "Left",
+      "right": "Right",
+      "ok": "OK",
+      "back": "Back",
+      "home": "Home",
+      "menu": "Menu",
+      "volume": "Vol",
+      "volumeUp": "Volume up",
+      "volumeDown": "Volume down",
+      "mute": "Mute",
+      "channel": "Ch",
+      "channelUp": "Channel up",
+      "channelDown": "Channel down",
+      "rewind": "Rewind",
+      "playPause": "Play or pause",
+      "fastForward": "Fast forward"
+    },
+    "tools": { "touchpad": "Touchpad", "buttons": "Buttons", "keyboard": "Keyboard", "apps": "Apps", "numbers": "Numbers" },
+    "touchpad": {
+      "label": "Touchpad. Swipe to move, tap for OK",
+      "swipe": "Swipe to move",
+      "tap": "Tap for OK"
+    },
+    "offline": {
+      "title": "Can’t reach {{tv}}",
+      "body": "Check that it’s on and on the same Wi-Fi.",
+      "turnOn": "Turn on TV",
+      "turnOnNote": "Some TVs can’t be turned on over Wi-Fi.",
+      "turningOn": "Turning on…",
+      "turnOnFailed": "The TV didn’t turn on. Use its own remote."
+    },
+    "pairAgain": "{{tv}} needs to be paired again.",
+    "yourRemotes": "Your remotes",
+    "forget": { "title": "Forget “{{tv}}”?", "body": "TVBeam will stop controlling this TV." },
+    "keyboard": {
+      "title": "Type on TV",
+      "body": "Open a search or text box on the TV first.",
+      "label": "Text",
+      "send": "Send",
+      "delete": "Delete",
+      "enter": "Enter",
+      "noTextBox": "No text box is open on the TV. Open one, then send again."
+    },
+    "apps": {
+      "title": "Open an app",
+      "onTv": "Apps on this TV",
+      "popular": "Popular apps. Some may not be on this TV.",
+      "loading": "Loading apps…",
+      "failed": "Couldn’t open {{app}}. It may not be on this TV."
+    },
+    "numbers": { "title": "Channel number" }
+  },
+  "s24": {
+    "title": "Add TV",
+    "noneBody": "Check that the TV is on and on the same Wi-Fi.",
+    "pickBrand": "Pick the brand, then enter the TV’s IP address.",
+    "brands": {
+      "samsung": "Samsung",
+      "lg": "LG",
+      "androidtv": "Android TV",
+      "googletv": "Google TV",
+      "roku": "Roku",
+      "firetv": "Fire TV"
+    },
+    "ipTitle": "Enter the TV’s IP address",
+    "pairTitle": "Pair with {{tv}}",
+    "pair": "Pair",
+    "allow": {
+      "body": "Look at your TV and choose Allow.",
+      "waiting": "Waiting… {{seconds}} s",
+      "artAllow": "Allow",
+      "artDeny": "Deny"
+    },
+    "code": {
+      "title": "Enter the code shown on your TV",
+      "letters": "It has {{length}} letters and numbers.",
+      "digits": "It has {{length}} digits.",
+      "character": "Character {{n}}",
+      "wrong": "That code didn’t match. Try again."
+    },
+    "denied": { "title": "The TV didn’t allow the connection.", "body": "Choose Allow when the TV asks." },
+    "timeout": { "title": "The TV didn’t answer.", "body": "Check that the TV is on and on the same Wi-Fi." },
+    "blockedRoku": {
+      "title": "Roku is blocking remote apps",
+      "body": "On your Roku, open Settings → System → Advanced system settings → Control by mobile apps, and choose Enabled."
+    },
+    "blocked": {
+      "title": "This TV is blocking remote apps",
+      "body": "Allow mobile devices in the TV’s connection settings, then try again."
+    }
+  }
+}

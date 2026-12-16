@@ -101,17 +101,26 @@ export function createQueue(items: readonly MediaItem[], options: NewQueueOption
 
 // ---------------------------------------------------------------- editing
 
+/**
+ * How an "Add" went, one toast each (product.md §5.0): `all` "Added to queue" · `part` "Only the first 5,000 items were
+ * added." · `full` nothing fitted: "The queue is full (5,000 items)." · `locked` "None of these tracks can be cast."
+ */
+export type Fit = 'all' | 'part' | 'full' | 'locked';
+export const fitOf = (added: number, dropped: number): Fit => (!dropped ? 'all' : added ? 'part' : 'full');
+
 export interface Added {
   queue: Queue;
   added: number;
   /** Did not fit in 5,000. */
   dropped: number;
+  fit: Fit;
 }
 
 function insertAt(q: Queue, items: readonly MediaItem[], at: number, end: boolean): Added {
   const open = items.filter((i) => !i.locked);
   const add = open.slice(0, Math.max(0, QUEUE_LIMIT - q.entries.length));
-  const result = { added: add.length, dropped: open.length - add.length };
+  const dropped = open.length - add.length;
+  const result = { added: add.length, dropped, fit: items.length && !open.length ? ('locked' as const) : fitOf(add.length, dropped) };
   if (!add.length) return { queue: q, ...result };
   let entries = q.entries;
   const numbers = () => {

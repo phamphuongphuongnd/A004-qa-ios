@@ -10,6 +10,7 @@
     "lint": "expo lint --no-cache",
     "typecheck": "tsc --noEmit",
     "test": "jest",
+    "test:speed": "jest --runInBand --testPathIgnorePatterns /node_modules/ --testPathPatterns large.perf.test",
     "check": "npm run typecheck && npm run lint && npm test",
     "db:generate": "drizzle-kit generate"
   },
@@ -83,7 +84,8 @@
       "<rootDir>/android/",
       "<rootDir>/ios/",
       "<rootDir>/lab/",
-      "<rootDir>/qa/"
+      "<rootDir>/qa/",
+      "[.]perf[.]test[.]"
     ],
     "modulePathIgnorePatterns": [
       "<rootDir>/android/",

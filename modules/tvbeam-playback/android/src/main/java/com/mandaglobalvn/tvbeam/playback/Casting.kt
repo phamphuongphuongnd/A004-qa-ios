@@ -43,9 +43,11 @@ internal class Labels(val channel: String, val previous: String, val play: Strin
  * One casting session as the phone sees it: media session, notification, locks, and the headless JS task without which
  * React Native stops every `setTimeout` in the background (JavaTimerManager). Main thread only.
  *
- * The service is only a part of it: after 10 minutes of pause recent Android takes it out of the foreground
- * (MediaSessionRecord.TEMP_USER_ENGAGED_TIMEOUT_MS, ActiveServices.notifyInactiveMediaForegroundServiceLocked) and may
- * then stop it, while casting goes on.
+ * The service is only a part of it. A service declared as `mediaPlayback` alone is taken out of the foreground after
+ * 10 minutes of pause (MediaSessionRecord.TEMP_USER_ENGAGED_TIMEOUT_MS → ActiveServices
+ * .notifyInactiveMediaForegroundServiceLocked) and the phone then loses the TV mid-session; adding `connectedDevice`
+ * avoids that exact-match rule (CastingService.TYPES, docs/lanes/L6.md "Lỗi mở").
+ * `rest` still lets go of the locks after a long pause, so a forgotten film does not hold the phone awake all night.
  */
 @SuppressLint("StaticFieldLeak") // the application context
 internal object Casting {

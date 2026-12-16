@@ -58,22 +58,22 @@ it('the film ends while the app sleeps: finished, not stopped by somebody', asyn
   expect(session.getState()).toMatchObject({ connection: 'connected', player: 'finished' });
 });
 
-it('sleep is not part of the 30 seconds of silence', async () => {
+it('sleep is not part of the 60 seconds of silence', async () => {
   const { session, lab } = await playing();
   lab.down.set(HOST, 'refused');
   await tick(10_000);
   expect(session.getState().connection).toBe('reconnecting');
   sleep(10 * MINUTE);
-  await tick(12_000);
+  await tick(42_000);
   expect(session.getState().connection).toBe('reconnecting');
   await tick(12_000);
   expect(session.getState()).toMatchObject({ connection: 'ended', endReason: 'lost' });
 });
 
-it.each([true, false])('falls asleep with the 30 seconds nearly over: asks once more, TV there: %s', async (there) => {
+it.each([true, false])('falls asleep with the 60 seconds nearly over: asks once more, TV there: %s', async (there) => {
   const { session, lab } = await playing();
   lab.down.set(HOST, 'refused');
-  await tick(30_000);
+  await tick(60_000);
   expect(session.getState().connection).toBe('reconnecting');
   if (there) lab.down.clear();
   const before = lab.seen.requests;

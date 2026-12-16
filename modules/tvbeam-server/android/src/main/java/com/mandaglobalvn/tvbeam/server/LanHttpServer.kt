@@ -58,6 +58,9 @@ internal class Coverage {
  * - Listens on ONE address, the Wi-Fi one. Only `/<token>/<id>/<any name>` of something published answers; the rest is
  *   404, whatever the path looks like, so there is nothing to traverse or list.
  * - A TV hanging up half way is normal (seek, next item), never an error.
+ * - Android ends every socket on an address that goes away, the listening one too, even when the same address is back a
+ *   second later (netd, SockDiag::destroySockets). The port is then opened again, with the same token and files: links
+ *   given out before keep working.
  * - The page for a TV's browser has a short path (`/k7mq`) because people type it; it exists only while a page is open,
  *   and whoever keeps guessing is locked out.
  */
@@ -66,6 +69,8 @@ class LanHttpServer(
   private val token: String,
   private val listener: Listener,
   private val openSource: (String) -> ByteSource = ByteSources::open,
+  /** Opens one port, or throws. The tests put a socket here that the "system" can take away. */
+  private val listenOn: (InetAddress, Int) -> ServerSocket = ::listenOn,
 ) {
   interface Listener {
     /** [done]: the TV now has the whole file, in one piece or in many. A TV that hangs up half way reports false. */
@@ -74,6 +79,8 @@ class LanHttpServer(
     fun onPageOpen(page: Int, ip: String)
     fun onPageMessage(page: Int, json: String)
     fun onPageClose(page: Int)
+    /** Another app took the port while the Wi-Fi was away: every link given out is dead, though the files are still here. */
+    fun onPortChange(port: Int)
   }
 
   private class Page(val id: Int, val path: String, val html: ByteArray, val busyHtml: ByteArray) {
@@ -95,10 +102,14 @@ class LanHttpServer(
   private val pageLock = Any()
   private var page: Page? = null
   @Volatile private var stopped = false
-  private val server: ServerSocket = bind(address)
+  @Volatile private var server: ServerSocket = firstPort()
 
-  val port: Int get() = server.localPort
-  private val hostHeader = "${address.hostAddress}:$port"
+  @Volatile var port: Int = server.localPort
+    private set
+  private val hostHeader get() = "${address.hostAddress}:$port"
+  /** Guards [hurry]: ends the wait between two tries to open the port again. */
+  private val gate = Object()
+  private var hurry = false
 
   init {
     pool.execute(::acceptLoop)
@@ -140,6 +151,7 @@ class LanHttpServer(
     if (stopped) return true
     stopped = true
     server.closeQuietly()
+    tryNow()
     pageWriter.shutdown()
     // A short grace for the page's last message; the port is closed already.
     pageWriter.awaitTermination(200, TimeUnit.MILLISECONDS)
@@ -156,17 +168,116 @@ class LanHttpServer(
     return pool.isTerminated
   }
 
+  /**
+   * Whether a TV could connect now; asked with a real connection, because the system does not say when it took the port
+   * away. When it did, opens the port again, for at most [timeoutMs]. Not for the main thread.
+   */
+  fun ensureListening(timeoutMs: Long = 3000): Boolean {
+    val deadline = System.nanoTime() + timeoutMs * 1_000_000
+    while (!stopped) {
+      val asked = server
+      if (accepts()) return true
+      asked.closeQuietly() // also ends an accept() that did not notice
+      tryNow()
+      if (System.nanoTime() > deadline) return false
+      try {
+        Thread.sleep(50)
+      } catch (_: InterruptedException) {
+        return false
+      }
+    }
+    return false
+  }
+
+  private fun accepts() = try {
+    Socket().use { it.connect(InetSocketAddress(address, port), 1000) }
+    true
+  } catch (_: IOException) {
+    false
+  }
+
   // ---------------------------------------------------------------- connections
 
-  private fun acceptLoop() {
+  private fun firstPort(): ServerSocket {
+    for (port in FIRST_PORT until FIRST_PORT + 10) {
+      try {
+        return listenOn(address, port)
+      } catch (_: BindException) {
+        // taken by another app
+      }
+    }
+    return listenOn(address, 0)
+  }
+
+  /** The port people typed and links carry, or another one when an app took it meanwhile. null: the address is not back. */
+  private fun samePort(): ServerSocket? {
+    fun again() = try { listenOn(address, port) } catch (_: IOException) { null }
+    again()?.let { return it }
+    val other = try {
+      listenOn(address, 0).closeQuietly() // refused too: not the port, the address is missing
+      firstPort()
+    } catch (_: IOException) {
+      return null
+    }
+    // The address may have come back between the two tries: then the old port is free after all.
+    val same = again() ?: return other
+    other.closeQuietly()
+    return same
+  }
+
+  private fun tryNow() = synchronized(gate) {
+    hurry = true
+    gate.notifyAll()
+  }
+
+  /** Waits for the address, less and less often: a phone may be out of Wi-Fi for hours. */
+  private fun listenAgain() {
+    server.closeQuietly()
+    var pause = FIRST_PAUSE_MS
     while (!stopped) {
+      val next = samePort()
+      if (next != null) {
+        server = next
+        if (stopped) next.closeQuietly() // stop() closed the one before
+        if (next.localPort != port) {
+          port = next.localPort
+          if (!stopped) listener.onPortChange(port)
+        }
+        return
+      }
+      synchronized(gate) {
+        if (!hurry) gate.wait(pause)
+        pause = if (hurry) FIRST_PAUSE_MS else minOf(pause * 2, LAST_PAUSE_MS)
+        hurry = false
+      }
+    }
+  }
+
+  private fun acceptLoop() {
+    try {
+      acceptUntilStopped()
+    } catch (_: InterruptedException) {
+      // stop(): an exception that leaves this thread would end the app
+    }
+  }
+
+  private fun acceptUntilStopped() {
+    var failures = 0
+    while (!stopped) {
+      val listening = server
       val socket = try {
-        server.accept()
+        listening.accept()
       } catch (_: IOException) {
-        if (stopped || server.isClosed) return
-        Thread.sleep(50) // out of file descriptors: let running requests finish
+        if (stopped) return
+        if (listening.isClosed || ++failures >= LOST_AFTER) {
+          failures = 0
+          listenAgain()
+        } else {
+          Thread.sleep(50) // maybe out of file descriptors: let running requests finish
+        }
         continue
       }
+      failures = 0
       open.add(socket)
       try {
         pool.execute { handle(socket) }
@@ -551,6 +662,9 @@ class LanHttpServer(
     private const val HEADER_TIMEOUT_MS = 10_000
     private const val UPSTREAM_TIMEOUT_MS = 15_000
     private const val MAX_OPEN = 128
+    private const val LOST_AFTER = 3
+    private const val FIRST_PAUSE_MS = 100L
+    private const val LAST_PAUSE_MS = 5_000L
     private const val PING_SECONDS = 10L
     private const val SCREEN_SILENT_NS = 30_000_000_000L
     private const val REPORT_EVERY_NS = 500_000_000L
@@ -566,19 +680,16 @@ class LanHttpServer(
       "Access-Control-Allow-Methods: GET, HEAD, OPTIONS\r\nAccess-Control-Allow-Headers: Range, Content-Type, Accept-Encoding\r\n" +
         "Access-Control-Allow-Private-Network: true\r\nAccess-Control-Max-Age: 600\r\n"
 
-    private fun bind(address: InetAddress): ServerSocket {
-      for (port in (FIRST_PORT until FIRST_PORT + 10) + 0) {
-        val socket = ServerSocket()
-        try {
-          socket.reuseAddress = true // our own port, just closed, is free at once
-          socket.bind(InetSocketAddress(address, port), 50)
-          return socket
-        } catch (e: BindException) {
-          socket.closeQuietly()
-          if (port == 0) throw e
-        }
+    private fun listenOn(address: InetAddress, port: Int): ServerSocket {
+      val socket = ServerSocket()
+      try {
+        socket.reuseAddress = true // our own port, just closed, is free at once
+        socket.bind(InetSocketAddress(address, port), 50)
+        return socket
+      } catch (e: IOException) {
+        socket.closeQuietly()
+        throw e
       }
-      throw BindException("no free port")
     }
   }
 }

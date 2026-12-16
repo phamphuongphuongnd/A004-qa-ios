@@ -27,6 +27,9 @@ export interface PreparerDeps {
 const AUTO_CAPTION_MS = 6_000;
 const CAPTION_MS = 20_000;
 
+/** To tell a broken photo from a NAS that is off. */
+const ASK_AGAIN_MS = 4_000;
+
 const NETWORK = new Set(['mediaServer', 'smb']);
 
 /** What src/media and the sources throw → the three errors the app tells apart. */
@@ -153,7 +156,12 @@ export function createMediaPreparer(deps: PreparerDeps): MediaPreparer {
           signal.throwIfAborted();
 
           if (item.kind === 'photo') {
-            const photo = await photoForTv(item, request.photoQuality, request.rotation, signal);
+            const photo = await photoForTv(item, request.photoQuality, request.rotation, signal).catch(async (e: unknown) => {
+              signal.throwIfAborted();
+              // The phone says ERR_FILE_READ both for no answer and for a picture it cannot decode. If the file still opens, it is the picture.
+              const opens = NETWORK.has(item.source) && (await within(withReader(item.uri, (r) => r.read(0, 1)).then(() => true, () => false), ASK_AGAIN_MS));
+              throw opens ? new MediaError('unreadable', (e as Error | null)?.message) : e;
+            });
             keep(photo.discard);
             signal.throwIfAborted();
             const url = publish({ mime: photo.mime, fileName: photo.fileName, body: { uri: photo.uri }, headers: deps.headersFor(targetKind, 'photo') });

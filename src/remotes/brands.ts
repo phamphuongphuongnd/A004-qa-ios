@@ -31,3 +31,6 @@ const MAKERS: Record<RemoteBrand, (deps: RemoteDeps) => RemoteProvider> = {
 export const remoteBrands = (on: Record<RemoteBrand, boolean> = BRAND_ON): RemoteBrand[] => (Object.keys(MAKERS) as RemoteBrand[]).filter((b) => on[b]);
 
 export const createProviders = (deps: RemoteDeps, on?: Record<RemoteBrand, boolean>): RemoteProvider[] => remoteBrands(on).map((b) => MAKERS[b](deps));
+
+/** "Beta" until someone has used it with a real TV of that maker (product.md §3.11). */
+export const BRAND_BETA: Record<RemoteBrand, boolean> = { samsung: true, lg: true, androidtv: true, roku: true, firetv: true };

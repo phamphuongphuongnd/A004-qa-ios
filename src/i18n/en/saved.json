@@ -1,1 +1,24 @@
-{}
+{
+  "chips": { "playlists": "Playlists", "favorites": "Favorites", "recent": "Recent" },
+  "newPlaylist": "New playlist",
+  "empty": {
+    "playlists": { "title": "No playlists yet", "body": "Save a queue or add items from the ⋯ menu." },
+    "favorites": { "title": "No favorites yet", "body": "Tap ♡ on anything to keep it here." },
+    "recent": { "title": "Nothing cast yet", "body": "Things you cast show up here." }
+  },
+  "name": {
+    "label": "Name",
+    "hint": "Movie night",
+    "empty": "Enter a name.",
+    "taken": "You already have a playlist with this name."
+  },
+  "playlist": {
+    "removeMissing": "Remove missing items",
+    "missing_one": "{{count, number}} file can’t be found",
+    "missing_other": "{{count, number}} files can’t be found",
+    "delete": "Delete playlist",
+    "deleteTitle": "Delete “{{name}}”?",
+    "deleteBody": "Only the playlist is deleted. Your files stay where they are."
+  },
+  "recent": { "today": "Today", "yesterday": "Yesterday", "clear": "Clear recent" }
+}

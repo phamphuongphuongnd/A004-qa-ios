@@ -21,7 +21,12 @@ function power(makeServers, host) {
       for (const [name, server] of Object.entries(running)) {
         for (const event of ['connection', 'secureConnection']) {
           server.on(event, (s) => {
+            // On a real network: for the phone under test only (qa/l5/device.mjs).
+            const only = process.env.MOCK_ONLY_FROM;
+            if (only && s.remoteAddress !== only) return void s.destroy();
             sockets.add(s);
+            // Small messages one after another: Linux would hold the second one back for some 40 ms.
+            s.setNoDelay?.(true);
             s.on('close', () => sockets.delete(s));
             s.on('error', () => {});
           });
@@ -42,10 +47,29 @@ function power(makeServers, host) {
       running = {};
     },
     open: () => sockets.size,
+    /** One of the ports alone: really closed, so a phone on the network is refused there. */
+    close: (name) => void running[name]?.close(),
+    async reopen(name, port) {
+      const server = running[name];
+      if (server && !server.listening) await new Promise((resolve) => server.listen(port, host, resolve));
+    },
     cut() {
       for (const s of sockets) s.destroy();
     },
   };
 }
 
-module.exports = { slowQueue, power };
+/** Resolves once every phone has read all that was sent to it so far: the answer to a ping comes after it. */
+const heard = (sockets) =>
+  Promise.all(
+    [...sockets].filter((ws) => ws.readyState === 1).map(
+      (ws) =>
+        new Promise((resolve) => {
+          ws.once('pong', resolve);
+          ws.once('close', resolve);
+          ws.ping();
+        }),
+    ),
+  );
+
+module.exports = { slowQueue, power, heard };

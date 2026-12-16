@@ -20,6 +20,10 @@ export const isSilence = (e: unknown): boolean => {
 export function sdkErrorCode(e: unknown): TargetErrorCode {
   if (e instanceof TargetError) return e.code;
   const text = textOf(e);
+  // Two codes of Play services that Google does not document, seen on the Google TV emulator (docs/lanes/L4.md):
+  // 2278 the TV could not prove with its certificate that it is a Cast device; 2155 it left the list while we connected.
+  if (/\b2278\b/.test(text)) return 'refused';
+  if (/\b2155\b/.test(text)) return 'unreachable';
   if (/\bTIMEOUT\b|timed? ?out|\b15\b/i.test(text)) return 'timeout';
   if (/NETWORK_ERROR|No session|INTERRUPTED|SUSPENDED|\b2016\b|socket|network|connection|disconnect/i.test(text)) return 'unreachable';
   if (/NOT_ALLOWED|INVALID_REQUEST|AUTHENTICATION|APPLICATION_NOT|launch|not allowed|invalid/i.test(text)) return 'refused';

@@ -6,6 +6,8 @@ import { audioEntry, bytes, esds, mkv, mp4, videoEntry, type MkvTrackSpec } from
 import type { MediaItem } from '../types';
 
 const mockFiles = new Map<string, Uint8Array | 'gone' | 'off'>();
+/** Pictures the phone cannot decode. */
+const mockBroken = new Set<string>();
 let mockOpens = 0;
 let mockHold: Promise<void> | null = null;
 const mockDeleted: string[] = [];
@@ -24,7 +26,10 @@ jest.mock('expo', () => ({
         return open.get(id)!.subarray(p, p + n);
       },
       close: async () => undefined,
-      renderPhoto: async (_: string, name: string) => ({ uri: `file:///cache/tv-photos/${name}.jpg`, width: 1440, height: 1080 }),
+      renderPhoto: async (uri: string, name: string) => {
+        if (mockBroken.has(uri)) throw Object.assign(new Error('Not a picture'), { code: 'ERR_FILE_READ' });
+        return { uri: `file:///cache/tv-photos/${name}.jpg`, width: 1440, height: 1080 };
+      },
     };
   },
 }));
@@ -89,6 +94,7 @@ const go = () => new AbortController().signal;
 
 beforeEach(() => {
   mockFiles.clear();
+  mockBroken.clear();
   mockFiles.set('content://beach.mp4', mp4('isom', [{ handler: 'vide', entry: videoEntry('avc1', 640, 360) }, { handler: 'soun', entry: audioEntry('mp4a', 2, esds(0x40)) }]));
   mockFiles.set('content://one.mkv', film([text]));
   mockFiles.set('content://two.mkv', film([text, { ...text, language: 'eng' }]));
@@ -129,6 +135,18 @@ describe('check', () => {
 });
 
 describe('prepare', () => {
+  it.each([
+    ['a broken photo on a NAS that answers', 'answers', 'smb', 'unreadable'],
+    ['a NAS that is off', 'off', 'smb', 'offline'],
+    ['a broken photo on the phone', 'answers', 'library', 'unreadable'],
+  ] as const)('%s', async (_, nas, source, expected) => {
+    mockFiles.set('content://broken.heic', nas === 'answers' ? new Uint8Array(10) : nas);
+    mockBroken.add('content://broken.heic');
+    const { preparer, served } = setup();
+    await expect(preparer.prepare(request(item('broken.heic', { kind: 'photo', source })), go())).rejects.toMatchObject({ code: expected });
+    expect(served.size).toBe(0);
+  });
+
   it('a film: published as it is, gone after release', async () => {
     const { preparer, served } = setup();
     const p = await preparer.prepare(request(item('beach.mp4', { sizeBytes: 77 })), go());

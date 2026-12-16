@@ -44,7 +44,8 @@ export interface NativeGroup {
 
 /** modules/tvbeam-server, `TvbeamLibrary`. */
 interface NativeLibrary {
-  list(query: LibraryQuery): Promise<{ total: number; items: NativeEntry[] }>;
+  /** `durationMs`: of the whole list; comes with the first page only. */
+  list(query: LibraryQuery): Promise<{ total: number; durationMs?: number; items: NativeEntry[] }>;
   groups(kind: LibraryQuery['kind'], by: NonNullable<LibraryQuery['by']>, search?: string): Promise<NativeGroup[]>;
   refresh(): void;
   describe(uris: string[]): Promise<NativeEntry[]>;

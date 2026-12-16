@@ -7,6 +7,7 @@ import type { MediaItem } from '@/media/types';
 import { newId } from '../ids';
 import { rawGet, rawRows, rawRun, rawValue } from '../raw';
 import type { AppDb } from '../types';
+import { fitOf, type Fit } from '@/queue/queue';
 import { bulk, charCount, cleanName, inTx, nameKeyOf } from './common';
 
 export const PLAYLIST_NAME_MAX = 60;
@@ -91,7 +92,7 @@ function append(db: AppDb, playlistId: string, items: readonly MediaItem[]): num
 }
 
 /** "+ New playlist" and "Save as playlist". Beyond 5,000 the rest is left out (`dropped`). */
-export function createPlaylist(db: AppDb, name: string, items: readonly MediaItem[], now: number): PlaylistResult<{ id: string; added: number; dropped: number }> {
+export function createPlaylist(db: AppDb, name: string, items: readonly MediaItem[], now: number): PlaylistResult<{ id: string; added: number; dropped: number; fit: Fit }> {
   return bulk(items.length, ['playlists', 'playlist_items'], () =>
     inTx(db, (tx) => {
       const error = checkPlaylistName(tx, name);
@@ -99,7 +100,7 @@ export function createPlaylist(db: AppDb, name: string, items: readonly MediaIte
       const id = newId();
       rawRun(tx, 'insert into playlists (id, name, name_key, created_at, updated_at) values (?, ?, ?, ?, ?)', [id, cleanName(name), nameKeyOf(name), now, now]);
       const added = append(tx, id, items);
-      return { ok: true, id, added, dropped: items.length - added };
+      return { ok: true, id, added, dropped: items.length - added, fit: fitOf(added, items.length - added) };
     }),
   );
 }
@@ -118,12 +119,12 @@ export function deletePlaylist(db: AppDb, id: string): void {
 }
 
 /** "Add to playlist". The same file may be in a playlist twice. */
-export function addToPlaylist(db: AppDb, playlistId: string, items: readonly MediaItem[], now: number): { added: number; dropped: number } {
+export function addToPlaylist(db: AppDb, playlistId: string, items: readonly MediaItem[], now: number): { added: number; dropped: number; fit: Fit } {
   return bulk(items.length, ['playlists', 'playlist_items'], () =>
     inTx(db, (tx) => {
       const added = append(tx, playlistId, items);
       if (added) touch(tx, playlistId, now);
-      return { added, dropped: items.length - added };
+      return { added, dropped: items.length - added, fit: fitOf(added, items.length - added) };
     }),
   );
 }

@@ -22,8 +22,9 @@ export interface MockTv {
   tv: Record<string, any>;
   q: Record<string, any>;
   portMap(): Record<number, number>;
-  openBox(text?: string): void;
-  closeBox(): void;
+  /** Both resolve when the phone knows: await them before typing. */
+  openBox(text?: string): Promise<unknown>;
+  closeBox(): Promise<unknown>;
   forgetPhones(): void;
   cut(): void;
   off(): Promise<void>;
@@ -31,6 +32,7 @@ export interface MockTv {
   newCertificate(): Promise<void>;
   update?(): Promise<void>;
   idle?(how?: 'refused' | 'silent'): void;
+  awake?(): Promise<void>;
   uuid?: string;
 }
 type Start = (quirks?: Record<string, unknown>) => Promise<MockTv>;

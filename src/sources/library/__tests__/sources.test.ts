@@ -60,7 +60,7 @@ describe('library', () => {
     expect(mockNative.list).toHaveBeenCalledTimes(10);
   });
   it('albums', async () => {
-    expect(await libraryGroups('photo', 'folder')).toEqual([{ by: 'folder', id: '7', name: 'Summer trip', detail: undefined, count: 148, coverUri: 'content://c' }]);
+    expect(await libraryGroups('photo', 'folder')).toEqual([{ by: 'folder', id: '7', name: 'Summer trip', detail: undefined, count: 148, newest: 1, coverUri: 'content://c' }]);
   });
   it.each([
     [{ granted: true, accessPrivileges: 'all', canAskAgain: true }, 'all'],

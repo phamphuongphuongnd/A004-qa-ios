@@ -6,6 +6,7 @@ import { getSettings, setSettings } from '@/db/repos/settings';
 import type { FormatCheck } from '@/media/types';
 
 import { MediaError } from '../ports';
+import { playerView } from '../view';
 import { APPLE, BEDROOM, list, LIVING, media, World } from '../testing/fakes';
 
 const SEC = 1000;
@@ -165,15 +166,15 @@ describe('§3.1 session', () => {
       expect(w.cast.sessions).toHaveLength(0);
     });
 
-    it('Wi-Fi gone: E-01 after 5 s; a short break does not matter', async () => {
+    it('Wi-Fi gone: E-01 after 30 s; a phone that needs 25 s for its address keeps waiting', async () => {
       const { r } = await wait();
       w.network.change({ connected: false });
-      await w.wait(3000);
+      await w.wait(25_000);
       w.network.change({ connected: true, ip: '192.168.1.20', networkId: 'home' });
       await w.wait(MIN);
       expect(w.s.phase).toBe('connecting');
       w.network.change({ connected: false });
-      await w.wait(6000);
+      await w.wait(31_000);
       expect(await r).toBe('failed');
       expect(w.s).toMatchObject({ phase: 'disconnected', problem: { code: 'E-01' } });
       await w.wait(1000);
@@ -272,10 +273,14 @@ describe('§3.2 queue on the TV', () => {
     w.c.next();
     await w.wait(1000);
     expect(w.s).toMatchObject({ status: 'failed', problem: { code: 'E-06', reason: 'unsupported', autoSkip: true, tooMany: false, item: { name: 'b' }, tvName: 'Living Room TV' } });
+    expect(w.c.nextItemInMs()).toBeGreaterThan(1500);
+    expect(w.c.nextItemInMs()).toBeLessThanOrEqual(3000);
+    expect(playerView(w.s)).toBe('failed');
     await w.wait(2000);
     expect(w.now).toBe('b');
     await w.wait(2000);
     expect([w.now, w.s.status, w.s.problem]).toEqual(['c', 'playing', null]);
+    expect(w.c.nextItemInMs()).toBeNull();
   });
 
   it('§3.2 three failures in a row → stops, suggests "Test my TV"; one that plays in between starts the count again', async () => {
@@ -343,10 +348,61 @@ describe('§3.2 queue on the TV', () => {
     w.c.removeFromQueue(w.s.queue.entries[1]!.id);
     await w.wait(500);
     expect(w.s.status).toBe('finished');
-    expect(w.c.addToQueue(list('x y'))).toEqual({ added: 2, dropped: 0 });
+    expect(w.c.addToQueue(list('x y'))).toEqual({ added: 2, dropped: 0, fit: 'all' });
     w.c.play();
     await w.wait(500);
     expect([w.now, w.s.status]).toEqual(['x', 'playing']);
+  });
+});
+
+describe('what the screens read', () => {
+  const locked = () => list('a b', 'audio').map((i) => ({ ...i, locked: true }));
+
+  it('"None of these tracks can be cast": all protected, nothing changes', async () => {
+    await playing('x y');
+    expect(w.c.cast(locked())).toEqual({ result: 'locked', truncated: false });
+    expect(w.c.cast([])).toEqual({ result: 'empty', truncated: false });
+    expect(w.c.addToQueue(locked())).toEqual({ added: 0, dropped: 0, fit: 'locked' });
+    await w.wait(500);
+    expect([w.now, w.s.status, w.s.queue.entries.length, loads()]).toEqual(['x', 'playing', 2, ['x']]);
+  });
+
+  it('a full queue: only a part, then nothing at all', async () => {
+    const [one] = list('a');
+    const many = (n: number) => Array.from({ length: n }, (_, i) => ({ ...one!, key: `k${i}` }));
+    await w.connect();
+    w.c.cast(many(4999));
+    await w.wait(500);
+    expect(w.c.addToQueue(many(3))).toEqual({ added: 1, dropped: 2, fit: 'part' });
+    expect(w.c.playNext(many(3))).toEqual({ added: 0, dropped: 3, fit: 'full' });
+  });
+
+  it('the player in one word: ready, finished, stopped on the TV, not connected', async () => {
+    expect(playerView(w.s)).toBe('empty');
+    w.c.cast(list('a b'));
+    w.c.cancelConnect();
+    await playing('a b');
+    await w.c.stopCasting();
+    expect(playerView(w.s)).toBe('notConnected');
+    await w.connect();
+    expect([playerView(w.s), w.c.playingNow()]).toEqual(['ready', null]);
+    w.c.play();
+    await w.wait(500);
+    expect([playerView(w.s), w.c.playingNow()?.name]).toEqual(['playing', 'a']);
+    w.c.pause();
+    await w.wait(500);
+    expect([playerView(w.s), w.c.playingNow()?.name]).toEqual(['paused', 'a']);
+    w.c.play();
+    await w.wait(500);
+    w.tv.emit({ player: 'idle' });
+    expect([playerView(w.s), w.s.phase, w.c.playingNow()]).toEqual(['stoppedOnTv', 'connected', null]);
+  });
+
+  it('"Stop casting" and a lost TV are no end of the sleep timer', async () => {
+    await playing();
+    w.c.setSleep(15);
+    await w.c.stopCasting();
+    expect(w.s.notice).toBeNull();
   });
 });
 
@@ -554,12 +610,12 @@ describe('§3.4 format warnings', () => {
 });
 
 describe('§3.7 connection', () => {
-  it('§3.7 Reconnecting…, back within 30 s → goes on at the same place, nothing sent again', async () => {
+  it('§3.7 Reconnecting…, back in time → goes on at the same place, nothing sent again', async () => {
     await playing('a');
     await w.wait(60_000);
     w.tv.emit({ connection: 'reconnecting' });
     expect(w.s).toMatchObject({ phase: 'reconnecting', status: 'playing' });
-    await w.wait(20_000);
+    await w.wait(50_000);
     w.tv.emit({ connection: 'connected' });
     await w.wait(2000);
     expect(w.s).toMatchObject({ phase: 'connected', status: 'playing', problem: null });
@@ -578,12 +634,12 @@ describe('§3.7 connection', () => {
     expect(w.s.status).toBe('playing');
   });
 
-  it('E-04 30 s without an answer → ends, keeps queue and place; "Reconnect" goes on', async () => {
+  it('E-04 60 s without an answer → ends, keeps queue and place; "Reconnect" goes on', async () => {
     await playing('a b');
     w.c.next();
     await w.wait(60_000);
     w.tv.emit({ connection: 'reconnecting' });
-    await w.wait(29_900);
+    await w.wait(59_900);
     expect(w.s.phase).toBe('reconnecting');
     await w.wait(200);
     expect(w.s).toMatchObject({ phase: 'disconnected', problem: { code: 'E-04', tvName: 'Living Room TV' } });
@@ -950,7 +1006,9 @@ describe('§3.9 sleep timer', () => {
     await w.wait(0.2 * MIN);
     expect(w.s.sleep).toMatchObject({ minutesLeft: 1, warning: true });
     await w.wait(MIN);
-    expect(w.s).toMatchObject({ phase: 'disconnected', sleep: null, problem: null });
+    expect(w.s).toMatchObject({ phase: 'disconnected', sleep: null, problem: null, notice: 'sleepEnded' });
+    w.c.clearNotice();
+    expect(w.s.notice).toBeNull();
   });
 
   it('§3.9 "Add 15 min" and "Turn off"; a clock set back changes nothing', async () => {

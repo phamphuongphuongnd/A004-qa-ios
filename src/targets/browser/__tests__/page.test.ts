@@ -2,6 +2,7 @@ import { parse } from 'acorn';
 
 import en from '@/i18n/en/casting.json';
 
+import { LOST_MS } from '../../lost';
 import { busyPage, tvPage } from '../page';
 
 const PAGE = tvPage(en.tvPage);
@@ -13,6 +14,10 @@ describe('the page for old TV browsers', () => {
   it('is ES5', () => {
     expect(script.length).toBeGreaterThan(1000);
     expect(() => parse(script, { ecmaVersion: 5 })).not.toThrow();
+  });
+
+  it('keeps the picture as long as the phone says "Reconnecting…": it notices up to 12 s late', () => {
+    expect(Number(/GIVE_UP_MS = (\d+);/.exec(script)?.[1])).toBeGreaterThanOrEqual(LOST_MS + 12_000);
   });
 
   it('does not use what Chromium 38 and WebKit 538 do not have', () => {

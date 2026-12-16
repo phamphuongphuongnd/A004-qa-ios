@@ -3,6 +3,7 @@ import { toTargetError } from './errors';
 import type { CastSdk, SdkDevice, SdkSessionEvent } from './sdk';
 
 const FIND_MS = 8_000;
+const LOOK_MS = 2_000;
 const START_MS = 14_000;
 /** "Stop casting" has 2 seconds in all (§3.8). */
 const END_MS = 1_200;
@@ -70,15 +71,25 @@ export class CastHub {
 
   async search(onFound: (device: SdkDevice) => void, signal: AbortSignal): Promise<void> {
     if (signal.aborted) return;
+    const told = new Map<string, string>();
     const tell = (list: SdkDevice[]) => {
-      if (!signal.aborted) for (const d of list) if (d.local !== false) onFound(d);
+      for (const d of list) {
+        const now = JSON.stringify(d);
+        if (signal.aborted || d.local === false || told.get(d.id) === now) continue;
+        told.set(d.id, now);
+        onFound(d);
+      }
     };
     const off = this.sdk.onDevices(tell);
+    // Also asked again and again: on Android the library listens for new devices only if Play services were there when the app
+    // opened. Switched on or updated since, they list the TV and nobody tells us.
+    const look = setInterval(() => void this.sdk.devices().then(tell, () => {}), LOOK_MS);
     try {
       if (this.searching++ === 0) await this.sdk.startDiscovery();
       tell(await this.sdk.devices());
       if (!signal.aborted) await new Promise<void>((r) => signal.addEventListener('abort', () => r()));
     } finally {
+      clearInterval(look);
       off();
       if (--this.searching === 0) await this.sdk.stopDiscovery().catch(() => {});
     }

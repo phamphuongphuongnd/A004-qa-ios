@@ -13,6 +13,7 @@ export interface MockTv {
   state: { state: string; volume: number; mute: number; uri: string; meta: string };
   position(): number;
   remoteStop(): void;
+  hang(at: number, ms: number): void;
   otherApp(uri?: string): void;
   handle(r: { method: string; url: string; body?: string }): { status: number; body: string };
 }

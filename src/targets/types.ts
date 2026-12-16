@@ -53,7 +53,7 @@ export interface LoadRequest {
 export type ConnectionState = 'connected' | 'reconnecting' | 'ended';
 /**
  * Why a session ended: `user` (Stop casting / Disconnect), `takenOver` (another app or the TV's own remote — not an
- * error), `lost` (30 s without an answer, E-04), `networkChanged` (E-03).
+ * error), `lost` (`LOST_MS` without an answer, E-04), `networkChanged` (E-03).
  */
 export type EndReason = 'user' | 'takenOver' | 'lost' | 'networkChanged';
 export type PlayerState = 'idle' | 'loading' | 'playing' | 'paused' | 'buffering' | 'finished' | 'failed';

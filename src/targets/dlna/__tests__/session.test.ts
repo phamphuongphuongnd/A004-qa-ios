@@ -1,3 +1,4 @@
+import { LanHttpError } from '@/net/http';
 import type { WifiState } from '@/net/types';
 
 import type { TargetDevice, TargetState } from '../../types';
@@ -352,7 +353,7 @@ describe('who stopped it', () => {
 });
 
 describe('losing the TV', () => {
-  it.each(['refused', 'timeout'] as const)('%s: reconnecting, then lost after 30 seconds', async (how) => {
+  it.each(['refused', 'timeout'] as const)('%s: reconnecting, then lost after 60 seconds', async (how) => {
     const { session, lab, states } = await start();
     await settle(session.load(request()));
     await tick(3000);
@@ -360,11 +361,11 @@ describe('losing the TV', () => {
     lab.down.set(HOST, how);
     await tick(4500);
     expect(session.getState().connection).toBe('reconnecting');
-    await tick(24_000);
+    await tick(54_000);
     expect(session.getState().connection).toBe('reconnecting');
     await tick(3000);
     expect(session.getState()).toMatchObject({ connection: 'ended', endReason: 'lost' });
-    expect(states[states.length - 1].at - off).toBeLessThan(33_000);
+    expect(states[states.length - 1].at - off).toBeLessThan(63_000);
     const t = Date.now();
     expect(await settle(session.end())).toBe('ok');
     expect(Date.now() - t).toBeLessThan(2000);
@@ -392,6 +393,24 @@ describe('losing the TV', () => {
     await tick(8000);
     expect(session.getState()).toMatchObject({ connection: 'connected', player: 'playing' });
     expect(tv.position()).toBeGreaterThanOrEqual(52_000);
+    expect(tv.log.filter((l) => l.startsWith('SetAV'))).toHaveLength(2);
+  });
+  it('the Wi-Fi is away for 50 seconds and Kodi then still hangs on the dead link: plays on in the end', async () => {
+    const { session, lab, tv } = await start();
+    await settle(session.load(request()));
+    await settle(session.seek(50_000));
+    await tick(10_000);
+    lab.setWifi({ connected: false });
+    lab.down.set(HOST, 'timeout');
+    await tick(10_000);
+    tv.hang(70_000, 60_000); // what it had read is played: it waits for more, twice 30 s, and then stops
+    await tick(40_000);
+    expect(session.getState().connection).toBe('reconnecting');
+    lab.down.clear();
+    lab.setWifi({ connected: true, ip: '192.168.1.20', networkId: 'home' });
+    await tick(40_000);
+    expect(session.getState()).toMatchObject({ connection: 'connected', player: 'playing' });
+    expect(tv.position()).toBeGreaterThanOrEqual(70_000);
     expect(tv.log.filter((l) => l.startsWith('SetAV'))).toHaveLength(2);
   });
   it('finds the TV on its new port after a restart', async () => {
@@ -439,6 +458,74 @@ describe('losing the TV', () => {
     lab.setWifi({ connected: true, ip: '10.0.0.8', networkId: 'cafe' });
     expect(session.getState()).toMatchObject({ connection: 'ended', endReason: 'networkChanged' });
   });
+  it('is stopped for the user at once when the TV needs half a minute to obey, and the next film plays', async () => {
+    const { session, lab, tv, states } = await start();
+    await settle(session.load(request()));
+    await tick(5_000);
+    states.length = 0;
+    let stops = 0;
+    const obeysAt = Date.now() + 25_000;
+    lab.hooks.before = async (body) => {
+      if (!body.includes('#Stop') && !/<u:Stop[ >]/.test(body)) return;
+      stops++;
+      if (Date.now() >= obeysAt) return;
+      await new Promise((ok) => setTimeout(ok, 5_000));
+      throw new LanHttpError('timeout');
+    };
+    const stopping = settle(session.stop());
+    expect(session.getState()).toMatchObject({ connection: 'connected', player: 'idle', positionMs: 0 });
+    expect(await stopping).toBe('ok');
+    await tick(30_000);
+    expect(tv.state.state).toBe('STOPPED'); // asked again until it did
+    expect(states.every((s) => s.connection === 'connected' && s.player === 'idle' && !s.error)).toBe(true);
+    const asked = stops;
+    await tick(20_000);
+    expect(stops).toBe(asked); // and then left alone
+    expect(await settle(session.load(request()))).toBe('ok');
+    await tick(5_000);
+    expect(session.getState().player).toBe('playing');
+  });
+  it('a Stop that nobody answers because the TV is gone still ends as lost', async () => {
+    const { session, lab } = await start();
+    await settle(session.load(request()));
+    await tick(5_000);
+    lab.down.set(HOST, 'timeout');
+    expect(await settle(session.stop())).toBe('ok');
+    await tick(8_000);
+    expect(session.getState().connection).toBe('reconnecting');
+    await tick(70_000);
+    expect(session.getState()).toMatchObject({ connection: 'ended', endReason: 'lost' });
+  });
+  it('loads again when the TV was still hanging on a film whose sender is gone', async () => {
+    const { session, tv, states } = await start();
+    tv.hang(28_000, 20_000);
+    await settle(session.load(request('video', { startMs: 50_000 })));
+    await tick(32_000);
+    expect(states.every((s) => s.connection === 'connected')).toBe(true);
+    expect(session.getState()).toMatchObject({ connection: 'connected', player: 'playing' });
+    expect(tv.position()).toBeGreaterThanOrEqual(50_000); // where the new film was to start, not where the old one hung
+    expect(tv.position()).toBeLessThan(65_000);
+  });
+  it('loads again when the TV dropped the film while it was busy, without ever running it', async () => {
+    const { session, tv, states } = await start();
+    tv.hang(0, 20_000);
+    await settle(session.load(request('video', { startMs: 10_000 })));
+    await tick(32_000);
+    expect(states.every((s) => s.connection === 'connected')).toBe(true);
+    expect(session.getState()).toMatchObject({ connection: 'connected', player: 'playing' });
+    expect(tv.position()).toBeGreaterThanOrEqual(10_000);
+  });
+  it('loads again only once when the TV keeps hanging', async () => {
+    const { session, tv } = await start();
+    await settle(session.load(request()));
+    await tick(5_000);
+    tv.hang(5_000, 12_000);
+    await tick(13_000);
+    tv.hang(5_000, 12_000);
+    await tick(20_000);
+    expect(tv.log.filter((l) => l.startsWith('SetAV'))).toHaveLength(2);
+    expect(session.getState().player).not.toBe('playing');
+  });
   it.each([
     [5_000, 'playing', undefined],
     [20_000, 'idle', 'takenOver'],
@@ -458,7 +545,7 @@ describe('losing the TV', () => {
     expect(session.getState()).toMatchObject({ player, ...(endReason ? { endReason } : { connection: 'connected' }) });
     if (!endReason) expect(session.getState().positionMs).toBeGreaterThan(at);
   });
-  it('asks once more when the phone slept through the 30 seconds', async () => {
+  it('asks once more when the phone slept through the 60 seconds', async () => {
     const { session, lab } = await start();
     await settle(session.load(request()));
     await tick(3000);
@@ -466,7 +553,7 @@ describe('losing the TV', () => {
     await tick(1500);
     expect(session.getState().connection).toBe('reconnecting');
     lab.down.clear();
-    jest.setSystemTime(Date.now() + 40_000); // timers frozen, clock not
+    jest.setSystemTime(Date.now() + 70_000); // timers frozen, clock not
     await tick(30_000);
     expect(session.getState()).toMatchObject({ connection: 'connected', player: 'playing' });
   });

@@ -318,7 +318,20 @@ describe('the page comes and goes (§3.7)', () => {
     await session.end();
   });
 
-  it('a TV switched off at the wall says nothing: reconnecting after 12 s, lost 30 s later', async () => {
+  it('Wi-Fi gone for 50 seconds: the page comes back and goes on', async () => {
+    const { tv, page, session } = await connect();
+    await session.load(film());
+    tv.leave();
+    await pass(50_000);
+    expect(session.getState().connection).toBe('reconnecting');
+    page.open();
+    await pass(1000);
+    expect(session.getState()).toMatchObject({ connection: 'connected' });
+    expect(page.last('state')?.item).toBeTruthy();
+    await session.end();
+  });
+
+  it('a TV switched off at the wall says nothing: reconnecting after 12 s, lost 60 s later', async () => {
     const { page, session } = await connect();
     await session.load(film());
     page.answers = false;
@@ -326,7 +339,7 @@ describe('the page comes and goes (§3.7)', () => {
     expect(session.getState().connection).toBe('connected');
     await pass(3000);
     expect(session.getState().connection).toBe('reconnecting');
-    await pass(28_000);
+    await pass(58_000);
     expect(session.getState().connection).toBe('reconnecting');
     await pass(3000);
     expect(session.getState()).toMatchObject({ connection: 'ended', endReason: 'lost' });

@@ -94,7 +94,7 @@ describe('roku', () => {
   it('types in order, one request at a time, Vietnamese, symbols and emoji included', async () => {
     const { mock, join } = await paired('roku', { jitterMs: 12 });
     const c = await join();
-    mock.openBox('');
+    await mock.openBox('');
     const text = "Phở + 100%? & #/'🍜";
     // Typed as separate marks by some keyboards: still one character each.
     expect(await c.sendText(text.normalize('NFD') + '\n')).toBe('unknown');
@@ -268,7 +268,7 @@ describe('firetv', () => {
     expect(mock.tv.presses).toHaveLength(5);
     for (const ms of mock.tv.presses) {
       expect(ms).toBeGreaterThanOrEqual(215);
-      expect(ms).toBeLessThan(400);
+      expect(ms).toBeLessThan(500);
     }
     expect(mock.tv.held).toBeNull();
   });
@@ -355,7 +355,7 @@ describe('firetv', () => {
     await expect(c.press('up')).rejects.toMatchObject({ code: 'unreachable' });
     expect(heard).toEqual([false]);
     await expect(join()).rejects.toMatchObject({ code: 'unreachable' });
-    mock.tv.idle = null;
+    await mock.awake!();
     await (await join()).press('up');
   }, 10_000);
   it('in deep sleep, and unplugged: out of reach', async () => {

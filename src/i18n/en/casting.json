@@ -15,5 +15,106 @@
     "ended": "Casting ended. You can close this page.",
     "busy": "Another screen is already connected.",
     "busyNote": "Stop casting on the phone, then open the link again."
+  },
+  "s10": {
+    "title": "Cast to",
+    "wifi": "Wi-Fi: {{name}}",
+    "wifiConnected": "Wi-Fi connected",
+    "yourTvs": "Your TVs",
+    "found": "Found nearby",
+    "otherWays": "Other ways",
+    "connected": "Connected · {{kind}}",
+    "ready": "Ready",
+    "notFound": "Not found right now",
+    "kind": { "cast": "Google Cast", "dlna": "DLNA", "castDlna": "Cast + DLNA", "airplay": "AirPlay", "browser": "Web browser" },
+    "mirroring": "Screen mirroring",
+    "looking": "Looking for TVs…",
+    "iosNoDlna": "DLNA TVs aren’t available on iPhone yet. Use AirPlay, Google Cast or a web browser.",
+    "noWifi": {
+      "title": "Connect to Wi-Fi",
+      "body": "Your phone and TV need to be on the same Wi-Fi.",
+      "action": "Open Wi-Fi settings"
+    },
+    "none": {
+      "title": "No TVs found",
+      "body": "Check that the TV is on and on the same Wi-Fi. Guest networks often block devices from seeing each other."
+    },
+    "failed": { "title": "Couldn’t connect to {{tv}}", "body": "It may be off or busy." },
+    "localNetwork": {
+      "ask": "TVBeam looks for TVs on your Wi-Fi. Your phone will ask to allow this.",
+      "title": "Allow local network access",
+      "body": "TVBeam looks for TVs on your Wi-Fi. Without this it can’t find your TV."
+    },
+    "switch": { "title": "Switch to {{tv}}?", "body": "Casting on {{from}} will stop.", "action": "Switch" },
+    "options": {
+      "connectUsing": "Connect using {{kind}}",
+      "recommended": "Recommended for this TV",
+      "forget": "Forget this TV"
+    },
+    "ip": {
+      "body": "Find it on your TV under Settings → Network.",
+      "label": "IP address",
+      "hint": "192.168.1.30",
+      "action": "Find TV",
+      "error": "Enter the TV’s IP address.",
+      "notFound": "No TV answered at that address."
+    },
+    "noPlayServices": "Google Cast needs Google Play services on this phone.",
+    "dontSee": {
+      "title": "Don’t see your TV?",
+      "body": "Roku and Fire TV can’t receive files from TVBeam yet, but both work with the Remote tab. You can also try a web browser.",
+      "more": "For other TVs: turn the TV on, join the same Wi-Fi as this phone, and allow media sharing in the TV’s settings."
+    },
+    "publicWifi": {
+      "title": "You’re on public Wi-Fi",
+      "body": "On public Wi-Fi, others on the network may be able to see what you cast.",
+      "action": "Cast anyway"
+    },
+    "notifications": {
+      "title": "Controls outside the app",
+      "body": "Get playback controls in your notifications and on the lock screen."
+    }
+  },
+  "s11": {
+    "title": "Web browser",
+    "heading": "Open this on your TV’s browser",
+    "copy": "Copy link",
+    "waiting": "Waiting for the browser…",
+    "connected": "Connected: browser on {{ip}}",
+    "pressOk": "Press OK on your TV remote once so it can play sound.",
+    "scan": "Scan with a tablet or laptop camera",
+    "note": "Keep both devices on the same Wi-Fi. The link stops working when you stop casting.",
+    "pick": "Pick something to cast"
+  },
+  "s22": {
+    "introTitle": "See what {{tv}} can play",
+    "introBody": "We’ll send a photo, a short video and a sound. It takes about a minute.",
+    "start": "Start test",
+    "replaceTitle": "Start the test?",
+    "replaceBody": "What’s playing now will stop.",
+    "items": { "photo": "Photo", "video": "Short video", "sound": "Sound" },
+    "step": "Step {{n}} of {{total}}",
+    "questions": {
+      "photo": "Can you see the photo on the TV?",
+      "video": "Is the video playing?",
+      "sound": "Can you hear the sound on the TV?"
+    },
+    "sending": "Sending to the TV…",
+    "look": "Look at the TV, not at this phone.",
+    "yes": "Yes",
+    "no": "No",
+    "works": "Works",
+    "fails": "Doesn’t work",
+    "allWork": "Photos, video and sound all work.",
+    "failed": {
+      "photo": "The TV didn’t show the photo.",
+      "video": "The TV didn’t play the video.",
+      "sound": "Sound doesn’t work. Check that the TV isn’t muted and that its speakers are selected in the sound settings."
+    },
+    "stopped": "The test stopped.",
+    "tip": "Video stops often? Move the phone closer to the router, or use 5 GHz Wi-Fi.",
+    "again": "Run again",
+    "copy": "Copy result",
+    "tested": "Tested {{date}}"
   }
 }

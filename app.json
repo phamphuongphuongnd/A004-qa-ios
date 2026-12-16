@@ -57,6 +57,7 @@
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE",
         "android.permission.WAKE_LOCK",
         "android.permission.VIBRATE"
       ],
@@ -96,10 +97,10 @@
         "expo-font",
         {
           "fonts": [
+            "./assets/fonts/Figtree_400Regular.ttf",
             "./assets/fonts/Figtree_500Medium.ttf",
             "./assets/fonts/Figtree_600SemiBold.ttf",
-            "./assets/fonts/Figtree_700Bold.ttf",
-            "./assets/fonts/Figtree_800ExtraBold.ttf"
+            "./assets/fonts/Figtree_700Bold.ttf"
           ]
         }
       ],

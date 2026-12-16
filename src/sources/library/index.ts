@@ -30,12 +30,16 @@ export interface LibraryGroup {
   /** Artist of a music album. */
   detail?: string;
   count: number;
+  /** Date of its newest file. */
+  newest: number;
   coverUri?: string;
 }
 
 export interface LibraryPage {
   items: MediaItem[];
   total: number;
+  /** Of the whole list ("214 songs · 13 h 20 min"), with the first page only. Photos: undefined. */
+  durationMs?: number;
   /** undefined = that was the last page. */
   nextOffset?: number;
 }
@@ -45,7 +49,7 @@ export const PAGE = 60;
 export const MAX_QUEUE = 5000;
 
 export async function libraryPage(list: LibraryList, offset = 0, limit = PAGE): Promise<LibraryPage> {
-  const { total, items } = await nativeLibrary().list({
+  const { total, durationMs, items } = await nativeLibrary().list({
     kind: list.kind,
     sort: list.sort ?? (list.kind === 'audio' ? 'name' : 'newest'),
     by: list.group?.by,
@@ -57,6 +61,7 @@ export async function libraryPage(list: LibraryList, offset = 0, limit = PAGE): 
   const next = offset + items.length;
   return {
     total,
+    durationMs: durationMs || undefined,
     items: items.flatMap((e) => toItem('library', e, list.kind) ?? []),
     nextOffset: items.length && next < total ? next : undefined,
   };
@@ -64,7 +69,7 @@ export async function libraryPage(list: LibraryList, offset = 0, limit = PAGE): 
 
 export async function libraryGroups(kind: MediaKind, by: LibraryGrouping, search?: string): Promise<LibraryGroup[]> {
   const groups = await nativeLibrary().groups(kind, by, search?.trim() || undefined);
-  return groups.map((g) => ({ by, id: g.id, name: g.name, detail: g.detail ?? undefined, count: g.count, coverUri: g.coverUri ?? undefined }));
+  return groups.map((g) => ({ by, id: g.id, name: g.name, detail: g.detail ?? undefined, count: g.count, newest: g.newest, coverUri: g.coverUri ?? undefined }));
 }
 
 /** "Cast all": the whole list, at most 5,000 items ("Only the first 5,000 items were added." when `total` is more). */

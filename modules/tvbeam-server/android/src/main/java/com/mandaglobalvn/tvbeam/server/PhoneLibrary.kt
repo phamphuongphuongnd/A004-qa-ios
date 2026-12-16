@@ -90,7 +90,8 @@ internal class PhoneLibrary(private val context: Context) {
         height = number("height").toInt(),
         title = known("title"),
         artist = known("artist"),
-        album = known("album"),
+        // A song without tags gets its folder as the album: again "0" outside every folder.
+        album = known("album")?.takeIf { it != ROOT_NAME || folderId !in ROOT },
         albumId = text("album_id"),
         locked = number("is_drm") != 0L,
       )
@@ -125,5 +126,7 @@ internal class PhoneLibrary(private val context: Context) {
     /** Files outside every folder: Android 7–9 call that folder "0" (/storage/emulated/0), later ones give it no name. */
     @Suppress("DEPRECATION")
     val ROOT = Environment.getExternalStorageDirectory().path.let { setOf(it, it.lowercase().hashCode().toString()) }
+    @Suppress("DEPRECATION")
+    val ROOT_NAME: String = Environment.getExternalStorageDirectory().name
   }
 }

@@ -1,1 +1,104 @@
-{}
+{
+  "s25": {
+    "title": "Screen mirroring",
+    "heading": "Mirror your whole screen",
+    "body": "This opens your phone’s own mirroring screen. TVBeam doesn’t mirror the screen itself, and it only works with TVs your phone supports.",
+    "note": "To show photos, videos or music without mirroring, cast them from Library.",
+    "open": "Open mirroring settings",
+    "missing": "Your phone doesn’t have this screen. Look for Cast or Smart View in quick settings.",
+    "iosBody": "Use your iPhone’s own mirroring. TVBeam doesn’t mirror the screen itself, and it only works with TVs your phone supports.",
+    "iosSteps": {
+      "open": "Swipe down from the top right corner to open Control Center",
+      "tap": "Tap Screen Mirroring",
+      "choose": "Choose your TV"
+    }
+  },
+  "s26": {
+    "casting": "Casting",
+    "photoQuality": "Photo quality",
+    "quality": {
+      "standard": "Standard",
+      "standardNote": "Fits a Full HD TV. Faster.",
+      "high": "High",
+      "highNote": "Fits a 4K TV. Uses more Wi-Fi."
+    },
+    "defaultTime": "Default time per photo",
+    "seconds": "{{seconds}} s",
+    "warnFormats": "Warn about formats",
+    "volumeButtons": "Volume buttons control TV",
+    "remote": "Remote",
+    "vibrate": "Vibrate on tap",
+    "tvs": "TVs",
+    "savedTvs": "Saved TVs",
+    "look": "Look",
+    "theme": "Theme",
+    "themes": { "system": "System", "light": "Light", "dark": "Dark" },
+    "help": "Help",
+    "about": "About",
+    "clearRecent": "Clear recent",
+    "version": "Version {{version}}"
+  },
+  "savedTvs": {
+    "usedToday": "{{kinds}} · Last used today",
+    "usedYesterday": "{{kinds}} · Last used yesterday",
+    "usedOn": "{{kinds}} · Last used {{date}}",
+    "empty": "No saved TVs yet",
+    "emptyBody": "TVs you cast to show up here."
+  },
+  "s27": {
+    "title": "Troubleshooting",
+    "notFound": {
+      "title": "My TV doesn’t show up",
+      "awake": "Check that the TV is on and awake.",
+      "sameWifi": "Put the phone and the TV on the same Wi-Fi.",
+      "guest": "Guest networks often hide other devices. Use your main Wi-Fi.",
+      "restart": "Restart the TV, then search again."
+    },
+    "wontPlay": {
+      "title": "The video won’t play",
+      "test": "Run Test my TV to see what this TV can play.",
+      "phone": "Check that the video plays on this phone.",
+      "browser": "Try casting it through a web browser."
+    },
+    "disconnects": {
+      "title": "It keeps disconnecting",
+      "router": "Move the phone closer to your router.",
+      "band": "Use the 5 GHz Wi-Fi if your router has one.",
+      "battery": "Turn off battery saver for TVBeam.",
+      "restart": "Restart the TV, then cast again."
+    },
+    "noSound": {
+      "title": "No sound",
+      "muted": "Turn up the TV and check that it isn’t muted.",
+      "speakers": "Check which speakers are selected in the TV’s sound settings.",
+      "format": "The TV may not support this file’s sound. Try another file."
+    },
+    "iphone": {
+      "title": "Casting stops on iPhone",
+      "keepOpen": "Keep TVBeam open while casting. iPhone stops it in the background.",
+      "airplay": "Use AirPlay for videos and music if your TV has it."
+    },
+    "remote": {
+      "title": "My remote doesn’t work",
+      "sameWifi": "Check that the TV is on and on the same Wi-Fi.",
+      "pair": "Pair the TV again from the Remote tab.",
+      "roku": "On Roku, turn on Control by mobile apps."
+    },
+    "drive": {
+      "title": "Can I use Google Drive files?",
+      "cloud": "TVBeam doesn’t connect to cloud drives.",
+      "download": "Download the file to this phone, then use Open from Files."
+    }
+  },
+  "s28": {
+    "title": "Privacy & about",
+    "heading": "Your files stay on your network",
+    "direct": "Files go straight from this phone to the TV you choose.",
+    "account": "No account.",
+    "ads": "No ads.",
+    "data": "We don’t collect any data.",
+    "privacyPolicy": "Privacy policy",
+    "licenses": "Open-source licenses",
+    "trademarks": "TV brand and app names are trademarks of their owners. TVBeam is not affiliated with them."
+  }
+}

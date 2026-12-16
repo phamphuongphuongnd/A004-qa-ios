@@ -1,6 +1,7 @@
 import type { PageChannel } from '@/server/types';
 
 import { AwakeClock } from '../dlna/awakeClock';
+import { LOST_MS } from '../lost';
 import {
   TargetError,
   type EndReason,
@@ -14,8 +15,6 @@ import {
 import type { BrowserLink } from './link';
 import { readReport, type PageItem, type PageReport, type PhoneOrder } from './protocol';
 
-/** §3.7 */
-const LOST_MS = 30_000;
 /** A reload of the page closes and opens the line within a second: not worth a "Reconnecting…". */
 const RELOAD_MS = 1_500;
 const PING_MS = 5_000;

@@ -100,6 +100,8 @@ describe('errors', () => {
     ['NETWORK_ERROR', 'unreachable'],
     ['No session', 'unreachable'],
     ['Cast socket status code 2250', 'unreachable'],
+    ['Cast socket status code 2278', 'refused'],
+    ['Cast session status code 2155', 'unreachable'],
     ['APPLICATION_NOT_FOUND', 'refused'],
     ['INVALID_REQUEST', 'refused'],
     ['Cast media loading status code 2100', 'unknown'],

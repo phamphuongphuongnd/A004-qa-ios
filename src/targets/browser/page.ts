@@ -5,10 +5,15 @@
  *
  * Written for old TVs: ES5, no framework, no fetch / Promise / object-fit / flexbox / CSS variables needed. Lowest
  * targets: Samsung Tizen 2.4 (2016, WebKit 538), LG webOS 3 (2016, Chromium 38), Android TV browsers from Chromium 38.
- * The test in __tests__/page.test.ts parses it as ES5. No backticks and no dollar-brace inside the code.
+ * The test in __tests__/page.test.ts parses it as ES5. No backticks inside the code, and one dollar-brace: GIVE_UP_MS.
  *
  * File names are other people's text: they only ever reach the page through textContent / createTextNode.
  */
+
+import { LOST_MS } from '../lost';
+
+/** "Casting ended" on the TV only after the phone gave up as well; it notices the silence up to 12 s before it counts. */
+const GIVE_UP_MS = LOST_MS + 15_000;
 
 const LOGO =
   '<svg class="logo" viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="26" fill="#006A6B"/>' +
@@ -501,7 +506,7 @@ const SCRIPT = String.raw`
   var link = (function () {
     var stream = null, wasOpen = false, downSince = 0, retry = 0;
     var sending = false, again = false, count = 0, misses = 0, refusals = 0, fresh = true, greeted = false;
-    var RETRY_MS = 1000, GIVE_UP_MS = 45000;
+    var RETRY_MS = 1000, GIVE_UP_MS = ${GIVE_UP_MS};
 
     function open() {
       clearTimeout(retry);

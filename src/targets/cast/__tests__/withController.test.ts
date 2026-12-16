@@ -101,17 +101,17 @@ describe('the queue on a Cast TV', () => {
     expect(snap()).toMatchObject({ phase: 'disconnected', problem: { code: 'takenOver' } });
   });
 
-  it('Wi-Fi gone for 12 seconds: goes on; for good: E-04, and "Reconnect" continues', async () => {
+  it('Wi-Fi gone for 45 seconds: goes on; for good: E-04, and "Reconnect" continues', async () => {
     const { tv, c, cast, now, snap } = await setup();
-    await cast(list('a', 'video', 60_000));
+    await cast(list('a', 'video', 180_000));
     tv.suspend();
-    await tick(12_000);
+    await tick(45_000);
     expect(snap().phase).toBe('reconnecting');
     tv.resume();
     await tick(1_500);
     expect(snap()).toMatchObject({ phase: 'connected', status: 'playing' });
     tv.suspend();
-    await tick(33_000);
+    await tick(63_000);
     expect(snap()).toMatchObject({ phase: 'disconnected', problem: { code: 'E-04' } });
     const again = c.reconnect();
     await tick(3_000);

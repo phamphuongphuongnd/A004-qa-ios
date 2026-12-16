@@ -128,6 +128,7 @@ async function startAndroidTv({ host = '127.0.0.1', ports = {}, ...quirks } = {}
       say(len(50, msg(len(3, q.model), num(6, 100), num(7, 12))));
     } else if (m[9]) {
       if (parse(m[9])[1] === 7) tv.pongs++;
+      else say.heard?.();
     } else if (m[10]) {
       const k = parse(m[10]);
       if (k[2] !== 3) tv.faults.push('direction');
@@ -178,8 +179,19 @@ async function startAndroidTv({ host = '127.0.0.1', ports = {}, ...quirks } = {}
       tv.box = { counter: 5, field: 9, text };
       const app = len(1, msg(num(1, 5), len(12, 'com.google.android.youtube.tv')));
       for (const s of remotes) s.say(len(20, msg(app, len(2, msg(num(1, 9), len(2, text))))));
+      // Resolves when the phones know: the answer to a ping (another number than the regular ones) comes after it.
+      return Promise.all(
+        [...remotes].map(
+          (s) =>
+            new Promise((resolve) => {
+              s.say.heard = resolve;
+              s.once('close', resolve);
+              s.say(len(8, msg(num(1, 8), num(2, 1))));
+            }),
+        ),
+      );
     },
-    closeBox: () => void (tv.box = null),
+    closeBox: async () => void (tv.box = null),
     forgetPhones: () => paired.clear(),
     /** Also how the code goes away when the user presses Back on the TV. */
     open: () => plug.open(),

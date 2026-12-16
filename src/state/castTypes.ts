@@ -23,6 +23,8 @@ export interface Problem {
   check?: FormatCheck;
   /** The next item starts by itself in 3 s. */
   autoSkip: boolean;
+  /** With `autoSkip`: when it starts (`Clock.mono`). "Next item in 3 s": `useNextItemIn()`. */
+  nextAtMono: number | null;
   /** 3 items in a row failed: casting stopped, suggest "Test my TV". */
   tooMany: boolean;
 }
@@ -40,6 +42,9 @@ export interface ConnectedTv {
   capabilities: TargetCapabilities;
 }
 
+/** Something to say once, as a toast, wherever the person is; then `clearNotice()`. Not an error. */
+export type CastNotice = 'sleepEnded';
+
 export interface CastSnapshot {
   phase: CastPhase;
   /** Set while connected or reconnecting. */
@@ -51,11 +56,15 @@ export interface CastSnapshot {
   queue: Queue;
   status: PlayStatus;
   problem: Problem | null;
+  /** "Sleep timer ended. Casting stopped." */
+  notice: CastNotice | null;
   prompt: CastPrompt | null;
   /** The item whose format is being read before playing (spinner on its card). */
   checking: MediaItem | null;
   /** 0…1; undefined = the TV does not tell. */
   volume: number | undefined;
+  /** Grows with every press of the phone's volume buttons: shows the floating bar (product.md §4.2). */
+  volumeKeys: number;
   muted: boolean;
   /** Seconds per photo of this session (S-16 "Speed"). */
   photoSeconds: number;
@@ -83,8 +92,11 @@ export interface CastOptions {
   slideshow?: { seconds: number; music?: readonly MediaItem[] };
 }
 export interface CastResult {
-  /** `needsTv`: open S-10; it plays by itself once connected. `empty`: nothing castable in the list. */
-  result: 'started' | 'needsTv' | 'empty';
+  /**
+   * `needsTv`: open S-10; it plays by itself once connected. `empty`: an empty list. `locked`: every track is protected,
+   * "None of these tracks can be cast." With the last two nothing changes on the TV or in the queue.
+   */
+  result: 'started' | 'needsTv' | 'empty' | 'locked';
   /** "Only the first 5,000 items were added." */
   truncated: boolean;
 }

@@ -19,10 +19,11 @@ import type { MediaCommand, NowPlayingInfo } from '@/playback/types';
 import { pausePhoto, photoLeftMs, resumePhoto, setPhotoSeconds, startPhoto, type PhotoTimer } from '@/queue/photoTimer';
 import {
   addToQueue, createQueue, currentEntry, EMPTY_QUEUE, goTo, hasNext, indexOfEntry, moveEntry, nextIndex, nextRepeat, playNext, previousStep,
-  removeEntry, restoreEntry, setRepeat, setShuffle, type Queue, type QueueEntry, type Removed, type Repeat,
+  removeEntry, restoreEntry, setRepeat, setShuffle, type Added, type Queue, type QueueEntry, type Removed, type Repeat,
 } from '@/queue/queue';
 import { addSleep, sleepAtEnd, sleepExpired, sleepIn, sleepLeftMs, sleepWarning, type SleepTimer } from '@/queue/sleepTimer';
 import type { FetchEvent, ServerInfo } from '@/server/types';
+import { LOST_MS } from '@/targets/lost';
 import {
   TargetError, type Availability, type EndReason, type LoadRequest, type SubtitleStyle, type TargetDevice, type TargetKind, type TargetProvider, type TargetSession,
   type TargetState,
@@ -32,8 +33,6 @@ import { supports, type CastOptions, type CastProgress, type CastPrompt, type Ca
 import { MediaError, type CaptionChoice, type CastDeps, type PreparedMedia } from './ports';
 import { checkForTv, resumeAction } from './rules';
 
-/** §3.7 */
-export const RECONNECT_MS = 30_000;
 /** §3.7, E-09 */
 export const STALL_MS = 10_000;
 /** §3.2, E-06 */
@@ -47,8 +46,8 @@ const TICK_MS = 1000;
 /** The last tick is older than this: the phone had stopped our timers (app in the background), the TV did not stand still. */
 const FROZEN_MS = 5000;
 const CONNECT_TIMEOUT_MS = 15_000;
-/** Waiting for the user to open the link: a shorter break of the Wi-Fi does not matter. */
-const WAIT_WITHOUT_WIFI_MS = 5000;
+/** Waiting for the user to open the link: a shorter break does not matter, and a phone can need 25 s for its address (A13). */
+const WAIT_WITHOUT_WIFI_MS = 30_000;
 const LOAD_TIMEOUT_MS = 20_000;
 const COMMAND_TIMEOUT_MS = 8000;
 /** "Stop casting" leaves nothing behind after 2 s (§3.8): the TV gets 1.5 s of them, the server and notification the rest. */
@@ -192,8 +191,8 @@ export class CastController {
   constructor(private readonly deps: CastDeps) {
     this.store = new QueueStore(deps.db);
     this.snap = {
-      phase: 'disconnected', tv: null, connectingTo: null, waitingForTv: false, queue: EMPTY_QUEUE, status: 'idle', problem: null, prompt: null,
-      checking: null, volume: undefined, muted: false, photoSeconds: 5, sleep: null, caption: 'auto', captionOffsetMs: 0, hasMusic: false,
+      phase: 'disconnected', tv: null, connectingTo: null, waitingForTv: false, queue: EMPTY_QUEUE, status: 'idle', problem: null, notice: null, prompt: null,
+      checking: null, volume: undefined, volumeKeys: 0, muted: false, photoSeconds: 5, sleep: null, caption: 'auto', captionOffsetMs: 0, hasMusic: false,
     };
     this.prog = { positionMs: 0, durationMs: undefined, atMono: deps.clock.mono(), running: false };
     this.offHost = deps.host.onCommand((c) => this.onHostCommand(c));
@@ -410,6 +409,11 @@ export class CastController {
     return this.connect(this.lastTargets, { kind: this.lastKind, confirmed: true });
   }
 
+  /** What "Test my TV" would interrupt: not null → "Start the test?" first (S-22). Paused and loading count too. */
+  playingNow(): MediaItem | null {
+    return this.isCasting() ? this.order!.entry.item : null;
+  }
+
   private isCasting(): boolean {
     return !!this.order && ['loading', 'playing', 'paused', 'buffering', 'failed'].includes(this.snap.status);
   }
@@ -433,7 +437,7 @@ export class CastController {
     this.link = link;
     const state = session.getState();
     this.set({
-      phase: 'connected', connectingTo: null, problem: null, waitingForTv: false,
+      phase: 'connected', connectingTo: null, problem: null, notice: null, waitingForTv: false,
       tv: { deviceId, name, target: session.device, capabilities: session.capabilities },
       volume: state.volume, muted: state.muted ?? false,
     });
@@ -549,7 +553,7 @@ export class CastController {
   cast(items: readonly MediaItem[], options: CastOptions = {}): CastResult {
     const { queue, truncated } = createQueue(items, options, this.deps.random);
     const entry = currentEntry(queue);
-    if (!entry) return { result: 'empty', truncated: false };
+    if (!entry) return { result: items.length ? 'locked' : 'empty', truncated: false };
     return { result: this.propose({ entry, queue, fresh: true, options, check: null, abort: new AbortController() }), truncated };
   }
 
@@ -1017,7 +1021,7 @@ export class CastController {
       this.setProgress(0, this.prog.durationMs, false);
       order.raw = null;
     }
-    if (this.sleepTimer?.mode === 'endOfItem') return this.end('user');
+    if (this.sleepTimer?.mode === 'endOfItem') return this.endBySleep();
     const q = this.snap.queue;
     const next = nextIndex(q, 'ended');
     if (item.kind === 'photo' && (next === q.index || q.entries.length === 1)) {
@@ -1053,8 +1057,17 @@ export class CastController {
   }
 
   private problem(code: ProblemCode, more: Partial<Problem> = {}): void {
-    this.set({ problem: { code, tvName: this.snap.tv?.name ?? null, item: null, autoSkip: false, tooMany: false, ...more } });
+    this.set({ problem: { code, tvName: this.snap.tv?.name ?? null, item: null, autoSkip: false, nextAtMono: null, tooMany: false, ...more } });
   }
+
+  private skipTime(autoSkip: boolean): number | null {
+    return autoSkip ? this.deps.clock.mono() + SKIP_AFTER_ERROR_MS : null;
+  }
+  /** Until the next item starts by itself after an error. */
+  nextItemInMs = (): number | null => {
+    const at = this.snap.problem?.nextAtMono ?? null;
+    return at === null ? null : Math.max(0, at - this.deps.clock.mono());
+  };
 
   private fail(link: Link, order: Order, e: unknown): void {
     const { clock, db } = this.deps;
@@ -1083,7 +1096,7 @@ export class CastController {
     const tooMany = this.failures >= MAX_FAILURES;
     const autoSkip = !tooMany && nextIndex(this.snap.queue, 'skip') !== null;
     this.set({ status: tooMany ? 'stopped' : 'failed' });
-    this.problem(code, { item, reason, check: order.check ?? undefined, autoSkip, tooMany });
+    this.problem(code, { item, reason, check: order.check ?? undefined, autoSkip, nextAtMono: this.skipTime(autoSkip), tooMany });
     if (tooMany) {
       this.failures = 0;
       this.stopMusic();
@@ -1124,7 +1137,7 @@ export class CastController {
     this.set({ phase: 'reconnecting' });
     link.reconnectTimer = clock.setTimeout(() => {
       if (!link.closed) this.end('lost');
-    }, RECONNECT_MS);
+    }, LOST_MS);
   }
 
   private leaveReconnecting(link: Link): void {
@@ -1208,10 +1221,19 @@ export class CastController {
     this.tickHandle = this.deps.clock.setTimeout(step, TICK_MS);
   }
 
+  private endBySleep(): void {
+    this.end('user');
+    this.set({ notice: 'sleepEnded' });
+  }
+  /** The toast was shown. */
+  clearNotice(): void {
+    this.set({ notice: null });
+  }
+
   /** Sleep timer over (perhaps long ago, while timers were stopped): stop before anything else is sent. */
   private endIfSleepDue(): boolean {
     if (!this.link || !this.sleepTimer || !sleepExpired(this.sleepTimer, this.deps.clock.mono())) return false;
-    this.end('user');
+    this.endBySleep();
     return true;
   }
 
@@ -1269,7 +1291,7 @@ export class CastController {
     if (photo) this.failures++;
     const tooMany = this.failures >= MAX_FAILURES;
     const autoSkip = photo && !tooMany && nextIndex(this.snap.queue, 'skip') !== null;
-    this.problem('E-09', { item, check: order.check ?? undefined, autoSkip, tooMany });
+    this.problem('E-09', { item, check: order.check ?? undefined, autoSkip, nextAtMono: this.skipTime(autoSkip), tooMany });
     if (tooMany) {
       this.failures = 0;
       this.set({ status: 'stopped' });
@@ -1468,6 +1490,7 @@ export class CastController {
   /** Volume buttons: 5 % a step (§3.8). Until the TV told its volume there is nothing to add to. */
   volumeStep(direction: 1 | -1): void {
     if (this.snap.volume === undefined) return;
+    this.set({ volumeKeys: this.snap.volumeKeys + 1 });
     this.setVolume(Math.round((this.snap.volume + direction * VOLUME_STEP) * 100) / 100);
   }
   setMuted(muted: boolean): void {
@@ -1504,17 +1527,17 @@ export class CastController {
   }
 
   /** "Play next". Nothing starts by itself; with "Queue finished", Play goes on with the new items. */
-  playNext(items: readonly MediaItem[]): { added: number; dropped: number } {
+  playNext(items: readonly MediaItem[]): Omit<Added, 'queue'> {
     return this.add(playNext(this.snap.queue, items));
   }
-  addToQueue(items: readonly MediaItem[]): { added: number; dropped: number } {
+  addToQueue(items: readonly MediaItem[]): Omit<Added, 'queue'> {
     return this.add(addToQueue(this.snap.queue, items));
   }
-  private add(r: { queue: Queue; added: number; dropped: number }): { added: number; dropped: number } {
+  private add(r: Added): Omit<Added, 'queue'> {
     const finished = this.snap.status === 'finished' && r.added > 0;
     this.setQueue(finished ? goTo(r.queue, Math.min(this.snap.queue.entries.length ? this.snap.queue.index + 1 : 0, r.queue.entries.length - 1)) : r.queue);
     if (finished) this.set({ status: 'idle' });
-    return { added: r.added, dropped: r.dropped };
+    return { added: r.added, dropped: r.dropped, fit: r.fit };
   }
 
   /** Returns what `undoRemove` needs. Removing the current item plays the one after it. */

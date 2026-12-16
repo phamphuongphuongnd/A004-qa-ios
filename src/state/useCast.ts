@@ -44,6 +44,21 @@ export function usePosition(everyMs = 500): { positionMs: number; durationMs: nu
   return { positionMs: c.positionNow(), durationMs: p.durationMs };
 }
 
+/** "Next item in 3 s" after an item that did not play: 3, 2, 1, or null. Use it in that line only. */
+export function useNextItemIn(): number | null {
+  'use no memo';
+  const c = cast();
+  const at = useCast((s) => s.problem?.nextAtMono ?? null);
+  const [, again] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    if (at === null) return;
+    const h = setInterval(again, 250);
+    return () => clearInterval(h);
+  }, [at]);
+  const left = at === null ? null : c.nextItemInMs();
+  return left === null ? null : Math.ceil(left / 1000);
+}
+
 /** "Music" of S-16: title, playing, volume of the phone's player. */
 export function useMusic(): MusicState {
   const m = music;

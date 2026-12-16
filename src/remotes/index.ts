@@ -17,7 +17,7 @@ import { nativeTls } from './link/native';
 import { RemoteManager, type RemoteSnapshot } from './manager';
 import { readSecret, type RemoteDeps, type RemoteHttp } from './shared';
 
-export { remoteBrands } from './brands';
+export { BRAND_BETA, remoteBrands } from './brands';
 export { homeIp, SEARCH_MS, WAKE_MS } from './manager';
 export type { PairingState, RemoteManager, RemoteSnapshot, RemoteStatus, SearchState, WakeState } from './manager';
 export { touchpad, TOUCHPAD_IDLE } from './touchpad';

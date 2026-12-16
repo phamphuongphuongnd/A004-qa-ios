@@ -43,6 +43,7 @@ class TvbeamLibraryModule : Module() {
         val from = q.offset.coerceIn(0, rows.size)
         mapOf(
           "total" to rows.size,
+          "durationMs" to if (q.offset == 0) rows.sumOf { it.durationMs }.toDouble() else null,
           "items" to rows.subList(from, minOf(from + q.limit.coerceIn(0, 5000), rows.size)).map { library.describe(kind, it) },
         )
       }

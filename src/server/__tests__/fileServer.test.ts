@@ -15,6 +15,10 @@ function setup(ip: string | null = '192.168.1.20') {
     code: '',
     html: [] as (string | null)[],
     pageClosed: 0,
+    /** What `check` finds; null = the port cannot be opened. */
+    port: 8090 as number | null,
+    checks: 0,
+    portEvent: (_: { port: number }) => {},
     fetch: (_: { id: string; bytesSent: number; done: boolean }) => {},
     pageEvent: (_: NativePageEvent) => {},
   };
@@ -24,6 +28,7 @@ function setup(ip: string | null = '192.168.1.20') {
       state.tokens.push(token);
       return state.ip ? { ip: state.ip, port: 8090 } : null;
     },
+    check: async () => ((state.checks += 1), state.port),
     stop: async () => ((state.stops += 1), true),
     publish: (f) => void state.published.set(f.id, f),
     unpublish: (id) => void state.published.delete(id),
@@ -36,6 +41,7 @@ function setup(ip: string | null = '192.168.1.20') {
     closePage: () => void (state.pageClosed += 1),
     addListener: (event: string, listener: never) => {
       if (event === 'onFetch') state.fetch = listener;
+      else if (event === 'onPort') state.portEvent = listener;
       else state.pageEvent = listener;
       return { remove: () => {} };
     },
@@ -96,6 +102,54 @@ describe('file server', () => {
     const c = await server.start();
     expect(c.baseUrl).not.toBe(a.baseUrl);
     expect(state.tokens).toHaveLength(2);
+  });
+
+  it('the Wi-Fi was away for a moment: the same links, after the port was asked for', async () => {
+    const { server, state } = setup();
+    const a = await server.start();
+    const url = server.publish(movie);
+    state.ip = null;
+    await expect(server.start()).rejects.toMatchObject({ code: 'noWifi' });
+    expect(server.info()).toBe(a);
+    state.ip = '192.168.1.20';
+    expect(await server.start()).toBe(a);
+    expect(state.checks).toBe(1);
+    expect(state.tokens).toHaveLength(1);
+    expect(state.published.size).toBe(1);
+    const seen: string[] = [];
+    server.onFetch((e) => seen.push(e.url));
+    state.fetch({ id: '1', bytesSent: 1, done: false });
+    expect(seen).toEqual([url]);
+  });
+
+  it('the port cannot be opened again: a new server, a new token', async () => {
+    const { server, state } = setup();
+    const a = await server.start();
+    state.port = null;
+    const b = await server.start();
+    expect(state.tokens).toHaveLength(2);
+    expect(b.baseUrl).not.toBe(a.baseUrl);
+  });
+
+  it.each(['asked', 'told'])('the port was taken meanwhile (%s): new links, and the page of the TV browser is over', async (how) => {
+    const { server, state } = setup();
+    const a = await server.start();
+    const old = server.publish(movie);
+    const page = server.openPage('<html>');
+    const closed = jest.fn();
+    page.subscribe({ onOpen: () => {}, onMessage: () => {}, onClose: closed });
+    state.pageEvent({ page: 1, type: 'open', ip: '192.168.1.40' });
+    state.port = 8091;
+    if (how === 'told') state.portEvent({ port: 8091 });
+    const b = await server.start();
+    expect(b).toMatchObject({ ip: a.ip, port: 8091 });
+    expect(b.baseUrl).toBe(a.baseUrl.replace(':8090/', ':8091/'));
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(state.pageClosed).toBe(1);
+    expect(server.publish(movie)).toContain(':8091/');
+    server.unpublish(old);
+    expect([...state.published.keys()]).toEqual(['2']);
+    expect(server.openPage('<html>').url).toContain(':8091/');
   });
 
   it('publishes, reports what the TV read by link, and unpublishes', async () => {

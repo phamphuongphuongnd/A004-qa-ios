@@ -183,7 +183,7 @@ describe('§3.10 playlists', () => {
   it('§3.10 at most 5,000 items: the rest is left out and counted', () => {
     const r = make('Big', 5003);
     expect([r.added, r.dropped]).toEqual([5000, 3]);
-    expect(addToPlaylist(db, r.id, [item('x')], 2)).toEqual({ added: 0, dropped: 1 });
+    expect(addToPlaylist(db, r.id, [item('x')], 2)).toEqual({ added: 0, dropped: 1, fit: 'full' });
     expect(getPlaylist(db, r.id)!.count).toBe(5000);
   });
 

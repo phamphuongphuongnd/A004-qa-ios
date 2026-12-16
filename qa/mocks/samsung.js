@@ -5,7 +5,7 @@ const http = require('node:http');
 const https = require('node:https');
 const { WebSocketServer } = require('ws');
 const { certOf, makeCert } = require('./cert');
-const { slowQueue, power } = require('./common');
+const { slowQueue, power, heard } = require('./common');
 
 const APPS = [
   { appId: '111299001912', name: 'YouTube', app_type: 2, is_lock: 0, icon: '' },
@@ -111,17 +111,19 @@ async function startSamsung({ host = '127.0.0.1', ports = {}, name = 'Samsung Q6
   return {
     tv, q,
     portMap: () => ({ 8001: used.api, ...(q.tokens ? { 8002: used.tls } : {}) }),
-    /** Opens / closes the TV's own keyboard, with what is already in the box. */
+    /** Opens / closes the TV's own keyboard, with what is already in the box. Resolves when the phones know. */
     openBox(text = '') {
       tv.box = text;
       for (const c of channels) {
         c.say('ms.remote.imeStart', 'text');
         if (text) c.say('ms.remote.imeUpdate', Buffer.from(text).toString('base64'));
       }
+      return heard(channels);
     },
     closeBox() {
       tv.box = null;
       for (const c of channels) c.say('ms.remote.imeEnd', undefined);
+      return heard(channels);
     },
     forgetPhones: () => tokens.clear(),
     open: () => plug.open(),

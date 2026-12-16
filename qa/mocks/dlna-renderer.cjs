@@ -74,7 +74,13 @@ function createRenderer(options = {}, now = Date.now) {
   }
   const fault = (code, text = 'Action Failed') => ({ status: 500, body: `<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>UPnPError</faultstring><detail><UPnPError xmlns="urn:schemas-upnp-org:control-1-0"><errorCode>${code}</errorCode><errorDescription>${text}</errorDescription></UPnPError></detail></s:Fault></s:Body></s:Envelope>` });
 
+  /** Hanging on a file whose sender is gone, as Kodi: says OK to everything, does nothing, and stops when it gives up. */
+  let hung = null;
   function act(action, a) {
+    if (hung && now() >= hung.until) { hung = null; Object.assign(s, { state: 'STOPPED', base: 0 }); }
+    if (hung && ['SetAVTransportURI', 'Play', 'Pause', 'Stop', 'Seek'].includes(action)) return {};
+    if (hung && action === 'GetTransportInfo') return { CurrentTransportState: 'PLAYING', CurrentTransportStatus: 'OK', CurrentSpeed: 1 };
+    if (hung && action === 'GetPositionInfo') return { Track: 1, TrackDuration: hms(duration()), TrackMetaData: s.meta, TrackURI: s.shownUri, RelTime: hms(hung.at), AbsTime: 'NOT_IMPLEMENTED', RelCount: 2147483647, AbsCount: 2147483647 };
     switch (action) {
       case 'GetProtocolInfo': return { Source: '', Sink: q.sink, };
       case 'SetAVTransportURI':
@@ -129,6 +135,7 @@ function createRenderer(options = {}, now = Date.now) {
     quirks: q, log, state: s, position,
     /** Set by the PC server: called with the URL the "TV" should read. */
     onMedia: null,
+    hang(at, ms) { Object.assign(s, { state: 'PLAYING', uri: s.uri || 'http://192.168.1.20:8735/old/gone.mp4', base: at }); s.shownUri = s.shownUri || s.uri; hung = { at, until: now() + ms }; },
     /** What the TV's own remote, or another app, does. */
     remoteStop() { tick(); s.state = 'STOPPED'; s.base = 0; },
     otherApp(uri = 'http://192.168.1.77:9000/other.mp4') { Object.assign(s, { state: 'PLAYING', uri, shownUri: uri, meta: '', base: 0, at: now() }); },

@@ -1,1 +1,159 @@
-{}
+{
+  "s12": {
+    "castingTo": "Casting to",
+    "pausedOn": "Paused on {{tv}}",
+    "ready": "Ready on {{tv}}",
+    "cantPlay": "Couldn’t play",
+    "stoppedOnTv": "Stopped on the TV",
+    "nextIn": "Next item in {{seconds}} s",
+    "airplayTo": "AirPlay to",
+    "notConnected": "Not connected",
+    "moreOptions": "More options",
+    "close": "Close player",
+    "position": "Playback position",
+    "photoOf": "{{n, number}} of {{total, number}}",
+    "shuffle": "Shuffle",
+    "repeat": "Repeat",
+    "repeatModes": { "off": "Off", "all": "All", "one": "One" },
+    "previous": "Previous",
+    "play": "Play",
+    "pause": "Pause",
+    "next": "Next",
+    "back10": "−10 s",
+    "forward10": "+10 s",
+    "mute": "Mute TV",
+    "unmute": "Unmute TV",
+    "volume": "TV volume",
+    "queue": "Queue",
+    "subtitles": "Subtitles",
+    "sleepTimer": "Sleep timer",
+    "stop": "Stop casting",
+    "rotate": "Rotate video",
+    "rotateOther": "Only a web browser can rotate video. This TV shows it as recorded.",
+    "loading": "Loading on TV…",
+    "reconnecting": "Reconnecting…",
+    "noSeek": "This TV doesn’t support seeking for this file.",
+    "ownVolume": "This TV controls its own volume.",
+    "audioTracks": "This file has {{count, number}} audio tracks. The TV picks which one plays.",
+    "takenOver": "Casting was stopped on the TV.",
+    "finished": "Queue finished",
+    "stillConnected": "{{tv}} is still connected.",
+    "playAgain": "Play again"
+  },
+  "problem": {
+    "wifiChanged": { "title": "Wi-Fi changed", "body": "Casting stopped because your phone joined a different network." },
+    "lost": { "title": "Lost connection to {{tv}}", "body": "Your queue is saved." },
+    "cantPlay": {
+      "title": "{{tv}} couldn’t play this file",
+      "codec": "It may not support {{codec}} video.",
+      "unknown": "It may not support this format.",
+      "unreadable": "TVBeam can’t read this file.",
+      "notFetched": "The TV couldn’t get the file from this phone. Check that both are on the same Wi-Fi."
+    },
+    "missing": { "title": "File not found", "body": "It may have been moved or deleted." },
+    "blank": {
+      "title": "Nothing on the TV?",
+      "body": "{{tv}} says it’s playing, but it hasn’t moved. The format may not be supported."
+    },
+    "tooMany": "Three files in a row didn’t play. Check what the TV can play."
+  },
+  "iphone": {
+    "keepOpen": "Keep TVBeam open while casting from iPhone.",
+    "paused": "Casting paused while TVBeam was in the background",
+    "resume": "Resume",
+    "airplayPhotos": "AirPlay plays videos and music. For photos, use Google Cast, a web browser or Screen Mirroring.",
+    "airplayVolume": "Change the volume with your phone’s buttons or the TV remote."
+  },
+  "s13": {
+    "title": "Queue",
+    "saveAsPlaylist": "Save as playlist",
+    "saved": "Saved as “{{name}}”.",
+    "nowPlaying": "Now playing",
+    "next": "Next",
+    "playing": "Playing · {{time}} of {{total}}",
+    "empty": "Nothing in the queue",
+    "clearTitle": "Clear the queue?",
+    "clearBody": "Casting will stop. Your files aren’t deleted."
+  },
+  "s14": {
+    "left": "{{minutes}} min left",
+    "turnOff": "Turn off",
+    "minutes": "{{minutes}} minutes",
+    "endOfItem": "End of current item",
+    "stopping": "Stopping in 1 minute",
+    "add": "Add 15 min"
+  },
+  "s15": {
+    "title": "Slideshow",
+    "timePerPhoto": "Time per photo",
+    "seconds": "{{seconds}} s",
+    "music": "Background music",
+    "none": "None",
+    "chooseMusic": "Choose music",
+    "songs": "Songs",
+    "playlists": "Playlists",
+    "playlistNote": "A playlist plays in its own order.",
+    "musicNote": "Music plays on this phone, not on the TV.",
+    "perRound": "About {{duration}} per round",
+    "start": "Start slideshow"
+  },
+  "s16": {
+    "swipe": "Swipe the photo to change it",
+    "rotate": "Rotate",
+    "speed": "Speed",
+    "secondsEach": "{{seconds}} s each",
+    "music": "Music",
+    "playingOnPhone": "Playing on this phone",
+    "phoneVolume": "Phone volume",
+    "changeMusic": "Change music"
+  },
+  "s17": {
+    "off": "Off",
+    "inVideo": "In this video",
+    "track": "Track {{n}}",
+    "noText": "No subtitles in this video.",
+    "files": "Files",
+    "foundNext": "Found next to the video",
+    "chooseFile": "Choose file…",
+    "pictureNote": "Picture subtitles can’t be sent to the TV.",
+    "unsupported": "This subtitle format isn’t supported yet.",
+    "unreadable": "This subtitle file can’t be read.",
+    "dlnaNote": "Some TVs ignore subtitles sent this way.",
+    "timing": "Timing",
+    "offset": "{{seconds}} s",
+    "earlier": "Earlier",
+    "later": "Later",
+    "textSize": "Text size",
+    "sizes": { "small": "Small", "medium": "Medium", "large": "Large" },
+    "background": "Background",
+    "backgrounds": { "none": "None", "dim": "Dim", "black": "Black" }
+  },
+  "s18": {
+    "video": { "mayNot": "This video may not play", "unlikely": "This video probably won’t play" },
+    "music": { "mayNot": "This track may not play", "unlikely": "This track probably won’t play" },
+    "codec": "{{tv}} might not support {{codec}} video.",
+    "container": "{{tv}} might not support {{type}} files.",
+    "containerUnlikely": "Most TVs can’t play {{type}} files.",
+    "sound": "The sound is {{codec}}. You may see the picture but hear no sound.",
+    "audioCodec": "{{tv}} might not support {{codec}} audio.",
+    "unreadable": "TVBeam can’t read this file.",
+    "failedBefore": "A file like this didn’t play on {{tv}} before.",
+    "tryAnyway": "Try anyway",
+    "dontAsk": "Don’t ask again for this TV"
+  },
+  "s19": {
+    "castTo": "Cast to {{tv}}",
+    "cantPreview": "This phone can’t preview this file. You can still try casting it."
+  },
+  "s29": {
+    "title": "Pick up where you left off?",
+    "of": "{{time}} of {{total}}",
+    "resume": "Resume from {{time}}",
+    "startOver": "Start over"
+  },
+  "battery": {
+    "title": "Casting stops when the screen is off?",
+    "body": "Your phone may be closing TVBeam to save battery. Let it run while you cast.",
+    "fix": "Fix it"
+  }
+}

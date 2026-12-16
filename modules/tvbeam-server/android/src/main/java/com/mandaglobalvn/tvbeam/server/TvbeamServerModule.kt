@@ -27,7 +27,7 @@ class TvbeamServerModule : Module(), LanHttpServer.Listener {
 
   override fun definition() = ModuleDefinition {
     Name("TvbeamServer")
-    Events("onFetch", "onPage")
+    Events("onFetch", "onPage", "onPort")
 
     OnCreate { registerAndroidSources(context) }
 
@@ -42,6 +42,11 @@ class TvbeamServerModule : Module(), LanHttpServer.Listener {
         server = started
         started?.let { mapOf("ip" to it.address.hostAddress, "port" to it.port) }
       }
+    }
+
+    /** The port TVs can connect to now, opened again if the system had closed it; null = no server, or no way to open it. */
+    AsyncFunction("check") Coroutine { ->
+      withContext(Dispatchers.IO) { server?.takeIf { it.ensureListening() }?.port }
     }
 
     AsyncFunction("stop") Coroutine { ->
@@ -76,4 +81,5 @@ class TvbeamServerModule : Module(), LanHttpServer.Listener {
   override fun onPageOpen(page: Int, ip: String) = sendEvent("onPage", mapOf("page" to page, "type" to "open", "ip" to ip))
   override fun onPageMessage(page: Int, json: String) = sendEvent("onPage", mapOf("page" to page, "type" to "message", "json" to json))
   override fun onPageClose(page: Int) = sendEvent("onPage", mapOf("page" to page, "type" to "close"))
+  override fun onPortChange(port: Int) = sendEvent("onPort", mapOf("port" to port))
 }

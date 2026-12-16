@@ -1,6 +1,7 @@
 import type { MediaItem } from '@/media/types';
 
 import { AwakeClock } from '../dlna/awakeClock';
+import { LOST_MS } from '../lost';
 import {
   TargetError,
   type EndReason,
@@ -19,7 +20,6 @@ export interface SessionDeps {
   now?: () => number;
 }
 
-const LOST_MS = 30_000;
 const LOAD_TIMEOUT_MS = 30_000;
 
 /** The photo row of product.md §1.1: iOS sends video and music only; photos need Screen Mirroring. */

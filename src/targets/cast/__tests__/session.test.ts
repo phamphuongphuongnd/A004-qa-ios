@@ -257,11 +257,11 @@ describe('connection', () => {
     expect(states.some((s) => s.connection === 'ended')).toBe(false);
   });
 
-  it('30 seconds without the TV: lost, once, and the SDK session is let go', async () => {
+  it('60 seconds without the TV: lost, once, and the SDK session is let go', async () => {
     const { session, tv, states } = await start();
     await settle(session.load(request()));
     tv.suspend();
-    await tick(28_000);
+    await tick(58_000);
     expect(session.getState().connection).toBe('reconnecting');
     await tick(4_000);
     expect(session.getState()).toMatchObject({ connection: 'ended', endReason: 'lost' });

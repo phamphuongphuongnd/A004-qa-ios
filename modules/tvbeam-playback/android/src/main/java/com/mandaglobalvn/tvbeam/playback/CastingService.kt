@@ -33,7 +33,7 @@ class CastingService : Service() {
   /** false = not allowed now: the app is in the background. */
   fun promote(notification: Notification): Boolean = try {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-      startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+      startForeground(NOTIFICATION_ID, notification, TYPES)
     } else {
       startForeground(NOTIFICATION_ID, notification)
     }
@@ -50,6 +50,14 @@ class CastingService : Service() {
 
   companion object {
     const val NOTIFICATION_ID = 4004
+
+    /**
+     * Both types, never mediaPlayback alone: Android drops a paused mediaPlayback service from the foreground after
+     * 10 minutes (MediaSessionRecord.TEMP_USER_ENGAGED_TIMEOUT_MS) and then the phone loses the TV. Any second type
+     * skips that rule; connectedDevice is what this is — serving files to a device over Wi-Fi (manifest + app.json).
+     */
+    private val TYPES = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK or
+      ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
 
     /**
      * startService, not startForegroundService: that one kills the app when startForeground is refused, or when "Stop"

@@ -96,12 +96,18 @@ async function startFireTv({ host = '127.0.0.1', ports = {}, ...quirks } = {}) {
       setTimeout(() => res.writeHead(status, { 'Content-Type': 'application/json', ...(q.keepAlive ? {} : { Connection: 'close' }) }).end(JSON.stringify(json)), q.slowMs);
     });
   };
+  const awake = async () => {
+    await plug.reopen('api', used.api);
+    tv.idle = null;
+  };
   const onDial = (req, res) => {
     if (q.dialSleeps && tv.idle) return;
     if (req.url !== '/apps/FireTVRemote') return void res.writeHead(404).end();
     if (req.method === 'POST') {
       tv.dials++;
-      if (q.wakes) setTimeout(() => (tv.idle = null), q.wakeMs);
+      if (q.wakes) {
+        setTimeout(awake, q.wakeMs);
+      }
     }
     res.writeHead(req.method === 'POST' ? 201 : 200).end('<service><name>FireTVRemote</name><state>stopped</state></service>');
   };
@@ -122,10 +128,13 @@ async function startFireTv({ host = '127.0.0.1', ports = {}, ...quirks } = {}) {
     /** Left alone for a while: `refused` = no longer listening, `silent` = listening without answering. */
     idle(how = 'refused') {
       tv.idle = how;
+      if (how === 'refused') plug.close('api');
       plug.cut();
     },
-    openBox: () => {},
-    closeBox: () => {},
+    /** By its own remote. */
+    awake,
+    openBox: async () => {},
+    closeBox: async () => {},
     forgetPhones: () => tokens.clear(),
     open: () => plug.open(),
     cut: () => plug.cut(),

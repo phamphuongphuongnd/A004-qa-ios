@@ -105,6 +105,7 @@ protocol LanHttpServerListener: AnyObject {
   func onPageOpen(page: Int, ip: String)
   func onPageMessage(page: Int, json: String)
   func onPageClose(page: Int)
+  func onPortChange(_ port: UInt16)
 }
 
 private struct HungUp: Error {}
@@ -187,12 +188,14 @@ private final class Client {
 }
 
 /// The phone's LAN server on iPhone: same rules and same answers as LanHttpServer.kt, which has the tests.
-/// iOS takes the listening socket away while the app is suspended: `listenAgain()` after coming back opens the same port.
+/// iOS takes the listening socket away while the app is suspended, and may do so with the Wi-Fi: the port is then opened
+/// again, as soon as the address is back, with the same token and files.
 final class LanHttpServer {
-  static let firstPort: UInt16 = 8090
+  static let usualPort: UInt16 = 8090
 
   let ip: String
-  private(set) var port: UInt16 = 0
+  private var openPort: UInt16 = 0
+  var port: UInt16 { locked { openPort } }
   private let token: String
   private weak var listener: LanHttpServerListener?
   private let lock = NSLock()
@@ -201,7 +204,10 @@ final class LanHttpServer {
   private var closers: [Int: () -> Void] = [:]
   private var lastCloser = 0
   private var stopped = false
+  /// The socket in use; -1 = lost or given up, the accept thread is opening the port again.
   private var listening: Int32 = -1
+  /// Ends the wait between two tries to open the port again.
+  private let tryNow = DispatchSemaphore(value: 0)
   private let running = DispatchGroup()
   private let pageWriter = DispatchQueue(label: "tvbeam.page")
   private var page: Page?
@@ -232,13 +238,10 @@ final class LanHttpServer {
     self.ip = ip
     self.token = token
     self.listener = listener
-    var opened: (fd: Int32, port: UInt16)?
-    for candidate in Array(Self.firstPort..<(Self.firstPort + 10)) + [0] where opened == nil {
-      opened = Self.listen(ip: ip, port: candidate)
-    }
-    guard let opened else { throw SourceError.failed("no free port") }
-    port = opened.port
-    startAccepting(opened.fd)
+    guard let opened = Self.firstPort(ip: ip) else { throw SourceError.failed("no free port") }
+    openPort = opened.port
+    listening = opened.fd
+    spawn("tvbeam-accept") { self.acceptUntilStopped(opened.fd) }
     let timer = DispatchSource.makeTimerSource(queue: pageWriter)
     timer.schedule(deadline: .now() + 10, repeating: 10)
     timer.setEventHandler { [weak self] in
@@ -275,17 +278,22 @@ final class LanHttpServer {
 
   /// Back from the background: the old listening socket is dead even when it does not say so.
   func listenAgain() {
-    let wasListening: Bool = locked {
-      if stopped || listening < 0 { return false }
-      listening = -1 // the accept thread sees this and closes the old socket
-      return true
+    locked { listening = -1 } // the accept thread sees this, closes the old socket and opens the port again
+    tryNow.signal()
+  }
+
+  /// Whether a TV could connect now, asked with a real connection; opens the port again when not, for at most `timeout`.
+  func ensureListening(timeout: TimeInterval = 3) -> Bool {
+    let deadline = Date().addingTimeInterval(timeout)
+    while !locked({ stopped }) {
+      let asked = locked { listening }
+      if asked >= 0 && accepts() { return true }
+      locked { if listening == asked { listening = -1 } }
+      tryNow.signal()
+      if Date() > deadline { return false }
+      Thread.sleep(forTimeInterval: 0.05)
     }
-    guard wasListening else { return }
-    for _ in 0..<20 {
-      if locked({ stopped }) { return }
-      if let opened = Self.listen(ip: ip, port: port) { return startAccepting(opened.fd) }
-      Thread.sleep(forTimeInterval: 0.1)
-    }
+    return false
   }
 
   @discardableResult
@@ -296,6 +304,7 @@ final class LanHttpServer {
       return was
     }
     if already { return true }
+    tryNow.signal()
     ping?.cancel()
     let lastWords = DispatchSemaphore(value: 0)
     pageWriter.async { lastWords.signal() }
@@ -325,16 +334,59 @@ final class LanHttpServer {
     return work()
   }
 
-  private static func listen(ip: String, port: UInt16) -> (fd: Int32, port: UInt16)? {
-    let fd = socket(AF_INET, SOCK_STREAM, 0)
-    guard fd >= 0 else { return nil }
-    var on: Int32 = 1
-    setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &on, socklen_t(MemoryLayout<Int32>.size))
+  private static func socketAddress(_ ip: String, _ port: UInt16) -> sockaddr_in {
     var address = sockaddr_in()
     address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
     address.sin_family = sa_family_t(AF_INET)
     address.sin_port = port.bigEndian
     inet_pton(AF_INET, ip, &address.sin_addr)
+    return address
+  }
+
+  private func accepts() -> Bool {
+    let fd = socket(AF_INET, SOCK_STREAM, 0)
+    guard fd >= 0 else { return false }
+    defer { Darwin.close(fd) }
+    _ = fcntl(fd, F_SETFL, O_NONBLOCK)
+    var address = Self.socketAddress(ip, port)
+    let connected = withUnsafePointer(to: &address) { pointer in
+      pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+        Darwin.connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+      }
+    }
+    if connected == 0 { return true }
+    guard errno == EINPROGRESS else { return false }
+    var waiting = pollfd(fd: fd, events: Int16(POLLOUT), revents: 0)
+    guard poll(&waiting, 1, 1000) > 0 else { return false }
+    var failure: Int32 = 0
+    var length = socklen_t(MemoryLayout<Int32>.size)
+    return getsockopt(fd, SOL_SOCKET, SO_ERROR, &failure, &length) == 0 && failure == 0
+  }
+
+  private static func firstPort(ip: String) -> (fd: Int32, port: UInt16)? {
+    for candidate in Array(usualPort..<(usualPort + 10)) + [0] {
+      if let opened = listen(ip: ip, port: candidate) { return opened }
+    }
+    return nil
+  }
+
+  /// The port people typed and links carry, or another one when an app took it meanwhile. nil: the address is not back.
+  private func samePort() -> (fd: Int32, port: UInt16)? {
+    let wanted = port
+    if let same = Self.listen(ip: ip, port: wanted) { return same }
+    guard let other = Self.firstPort(ip: ip) else { return nil }
+    // The address may have come back between the two tries: then the old port is free after all.
+    guard let same = Self.listen(ip: ip, port: wanted) else { return other }
+    Darwin.close(other.fd)
+    return same
+  }
+
+  private static func listen(ip: String, port: UInt16) -> (fd: Int32, port: UInt16)? {
+    let fd = socket(AF_INET, SOCK_STREAM, 0)
+    guard fd >= 0 else { return nil }
+    var on: Int32 = 1
+    setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &on, socklen_t(MemoryLayout<Int32>.size))
+    var address = socketAddress(ip, port)
     var length = socklen_t(MemoryLayout<sockaddr_in>.size)
     let ok: Bool = withUnsafeMutablePointer(to: &address) { pointer in
       pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { generic in
@@ -359,13 +411,38 @@ final class LanHttpServer {
     thread.start()
   }
 
-  private func startAccepting(_ fd: Int32) {
-    locked { listening = fd }
-    spawn("tvbeam-accept") { self.acceptLoop(fd) }
+  private func acceptUntilStopped(_ first: Int32) {
+    var fd = first
+    while true {
+      accept(on: fd)
+      Darwin.close(fd)
+      guard let next = waitForPort() else { return }
+      fd = next
+    }
   }
 
-  private func acceptLoop(_ fd: Int32) {
-    defer { Darwin.close(fd) }
+  /// Less and less often: a phone may be out of Wi-Fi for hours. nil: stopped.
+  private func waitForPort() -> Int32? {
+    var pause = 0.1
+    while !locked({ stopped }) {
+      if let next = samePort() {
+        let moved: Bool = locked {
+          listening = next.fd
+          defer { openPort = next.port }
+          return openPort != next.port
+        }
+        if moved { listener?.onPortChange(next.port) }
+        return next.fd
+      }
+      let asked = tryNow.wait(timeout: .now() + pause) == .success
+      pause = asked ? 0.1 : min(pause * 2, 5)
+    }
+    return nil
+  }
+
+  /// Returns when casting stops, when somebody asked for a new socket, or when the system took this one away.
+  private func accept(on fd: Int32) {
+    var failures = 0
     while locked({ !stopped && listening == fd }) {
       // Wakes up often: closing a socket from another thread does not end accept() on Darwin.
       var waiting = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
@@ -376,9 +453,15 @@ final class LanHttpServer {
         pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.accept(fd, $0, &length) }
       }
       guard accepted >= 0 else {
+        failures += 1
+        if failures >= 3 {
+          locked { if listening == fd { listening = -1 } }
+          return
+        }
         Thread.sleep(forTimeInterval: 0.05)
         continue
       }
+      failures = 0
       var text = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
       inet_ntop(AF_INET, &from.sin_addr, &text, socklen_t(INET_ADDRSTRLEN))
       let client = Client(fd: accepted, ip: String(cString: text))

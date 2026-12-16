@@ -5,7 +5,7 @@ const http = require('node:http');
 const https = require('node:https');
 const { WebSocketServer } = require('ws');
 const { certOf, makeCert } = require('./cert');
-const { slowQueue, power } = require('./common');
+const { slowQueue, power, heard } = require('./common');
 
 const APPS = [
   { id: 'netflix', title: 'Netflix' }, { id: 'youtube.leanback.v4', title: 'YouTube' }, { id: 'com.webos.app.browser', title: 'Web Browser' },
@@ -114,6 +114,7 @@ async function startLg({ host = '127.0.0.1', ports = {}, ...quirks } = {}) {
       if (typeof a === 'string') return say({ type: 'error', id: m.id, error: a, payload: { returnValue: false } });
       if (m.type === 'subscribe' && uri.endsWith('registerRemoteKeyboard')) {
         watching = () => say({ type: 'response', id: m.id, payload: widget() });
+        watching.ws = ws;
         subscribers.add(watching);
       }
       return say({ type: 'response', id: m.id, payload: { returnValue: true, ...a } });
@@ -141,10 +142,12 @@ async function startLg({ host = '127.0.0.1', ports = {}, ...quirks } = {}) {
     openBox(text = '') {
       tv.box = text;
       for (const tell of subscribers) tell();
+      return heard([...subscribers].map((tell) => tell.ws));
     },
     closeBox() {
       tv.box = null;
       for (const tell of subscribers) tell();
+      return heard([...subscribers].map((tell) => tell.ws));
     },
     forgetPhones: () => keys.clear(),
     open: () => plug.open(),

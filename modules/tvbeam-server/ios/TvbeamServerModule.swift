@@ -32,7 +32,7 @@ public final class TvbeamServerModule: Module, LanHttpServerListener {
 
   public func definition() -> ModuleDefinition {
     Name("TvbeamServer")
-    Events("onFetch", "onPage")
+    Events("onFetch", "onPage", "onPort")
 
     OnCreate {
       self.foreground = NotificationCenter.default.addObserver(
@@ -53,6 +53,12 @@ public final class TvbeamServerModule: Module, LanHttpServerListener {
       let started = try LanHttpServer(ip: ip, token: token, listener: self)
       self.server = started
       return ["ip": ip, "port": Int(started.port)]
+    }.runOnQueue(queue)
+
+    /// The port TVs can connect to now, opened again if the system had closed it; nil = no server, or no way to open it.
+    AsyncFunction("check") { () -> Int? in
+      guard let server = self.server, server.ensureListening() else { return nil }
+      return Int(server.port)
     }.runOnQueue(queue)
 
     AsyncFunction("stop") { () -> Bool in
@@ -95,6 +101,7 @@ public final class TvbeamServerModule: Module, LanHttpServerListener {
   func onPageOpen(page: Int, ip: String) { sendEvent("onPage", ["page": page, "type": "open", "ip": ip]) }
   func onPageMessage(page: Int, json: String) { sendEvent("onPage", ["page": page, "type": "message", "json": json]) }
   func onPageClose(page: Int) { sendEvent("onPage", ["page": page, "type": "close"]) }
+  func onPortChange(_ port: UInt16) { sendEvent("onPort", ["port": Int(port)]) }
 }
 
 /// Wi-Fi (en0), then cables and adapters (en1…), then this phone's own hotspot (bridge100). Never mobile data or a VPN.

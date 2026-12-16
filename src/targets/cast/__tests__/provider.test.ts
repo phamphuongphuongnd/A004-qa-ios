@@ -76,6 +76,23 @@ describe('discover', () => {
     expect(found).toHaveLength(1);
     expect(tv.discovering).toBe(false);
   });
+
+  it('finds a TV the library does not tell about, and tells it once', async () => {
+    const { tv, provider } = setup();
+    tv.listed = false;
+    const found: TargetDevice[] = [];
+    const stop = new AbortController();
+    const done = provider.discover((d) => found.push(d), stop.signal);
+    await tick(10);
+    tv.listed = true; // Play services were switched on after the app opened: no event
+    await tick(2_000);
+    expect(found).toHaveLength(1);
+    await tick(10_000);
+    expect(found).toHaveLength(1);
+    stop.abort();
+    await done;
+    expect(jest.getTimerCount()).toBe(0);
+  });
 });
 
 describe('connect', () => {
@@ -161,7 +178,7 @@ describe('sessions nobody asked for', () => {
     await tick(1_500);
     const session = await connecting;
     tv.suspend();
-    await tick(33_000);
+    await tick(63_000);
     expect(session.getState().endReason).toBe('lost');
     tv.resume();
     await tick(200);
