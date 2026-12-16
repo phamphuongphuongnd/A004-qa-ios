@@ -1,0 +1,10 @@
+{
+  "app": "TVBeam",
+  "tabs": { "library": "Library", "saved": "Saved", "remote": "Remote", "settings": "Settings" },
+  "actions": { "cancel": "Cancel", "tryAgain": "Try again", "openSettings": "Open settings" },
+  "dbError": {
+    "title": "TVBeam couldn’t open its data",
+    "body": "Your photos, videos and music are safe. Free up some space, then try again."
+  },
+  "notFound": { "title": "This page isn’t here", "action": "Go to Library" }
+}

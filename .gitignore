@@ -1,0 +1,9 @@
+node_modules/
+/android/
+/ios/
+.expo/
+.metro-cache/
+expo-env.d.ts
+*.tsbuildinfo
+out/
+build/

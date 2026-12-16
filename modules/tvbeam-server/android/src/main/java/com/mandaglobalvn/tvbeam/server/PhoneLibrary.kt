@@ -1,0 +1,119 @@
+package com.mandaglobalvn.tvbeam.server
+
+import android.content.ContentUris
+import android.content.Context
+import android.database.ContentObserver
+import android.database.Cursor
+import android.net.Uri
+import android.os.Build
+import android.os.SystemClock
+import android.provider.MediaStore
+import java.io.File
+
+internal enum class LibraryKind(val table: Uri) {
+  PHOTO(MediaStore.Images.Media.EXTERNAL_CONTENT_URI),
+  VIDEO(MediaStore.Video.Media.EXTERNAL_CONTENT_URI),
+  AUDIO(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI),
+}
+
+/** MediaStore → LibraryIndex, read again only when something on the phone changed. Without permission: an empty list. */
+internal class PhoneLibrary(private val context: Context) {
+  private class Loaded(val index: LibraryIndex, val at: Long)
+
+  private val loaded = HashMap<LibraryKind, Loaded>()
+  private val observer = object : ContentObserver(null) {
+    override fun onChange(selfChange: Boolean) = refresh()
+  }
+
+  init {
+    for (kind in LibraryKind.entries) context.contentResolver.registerContentObserver(kind.table, true, observer)
+  }
+
+  @Synchronized fun refresh() = loaded.clear()
+
+  fun close() = context.contentResolver.unregisterContentObserver(observer)
+
+  /**
+   * `fresh` = the first page of a list: may notice what no observer tells, such as photos the user just allowed in the
+   * system's picker. Later pages stay on the same rows.
+   */
+  @Synchronized fun index(kind: LibraryKind, fresh: Boolean): LibraryIndex {
+    val known = loaded[kind]
+    if (known != null && !(fresh && SystemClock.elapsedRealtime() - known.at > REFRESH_MS)) return known.index
+    val rows = context.contentResolver.query(kind.table, columns(kind), selection(kind), null, null)?.use { read(kind, it) }
+    return LibraryIndex(rows ?: emptyList()).also { loaded[kind] = Loaded(it, SystemClock.elapsedRealtime()) }
+  }
+
+  private fun columns(kind: LibraryKind): Array<String> {
+    val all = mutableListOf("_id", "_display_name", "mime_type", "_size", "date_modified")
+    val modern = Build.VERSION.SDK_INT >= 29
+    if (kind != LibraryKind.AUDIO || modern) all += listOf("bucket_id", "bucket_display_name", "datetaken") else all += "_data"
+    if (kind != LibraryKind.AUDIO) all += listOf("width", "height")
+    if (kind != LibraryKind.PHOTO) all += "duration"
+    if (kind == LibraryKind.AUDIO) all += listOf("title", "artist", "album", "album_id")
+    if (modern) all += "is_drm"
+    return all.toTypedArray()
+  }
+
+  /** Not ringtones, alarms or message sounds. */
+  private fun selection(kind: LibraryKind) = when {
+    kind != LibraryKind.AUDIO -> null
+    Build.VERSION.SDK_INT >= 29 -> "is_music != 0 OR is_podcast != 0 OR is_audiobook != 0"
+    else -> "is_music != 0 OR is_podcast != 0"
+  }
+
+  private fun read(kind: LibraryKind, c: Cursor): List<LibraryRow> {
+    val at = c.columnNames.withIndex().associate { it.value to it.index }
+    fun text(name: String) = at[name]?.let { c.getString(it) }
+    fun number(name: String) = at[name]?.let { c.getLong(it) } ?: 0L
+    fun known(name: String) = text(name)?.takeIf { it.isNotBlank() && it != MediaStore.UNKNOWN_STRING }
+    val rows = ArrayList<LibraryRow>(c.count)
+    while (c.moveToNext()) {
+      val parent = text("_data")?.let { File(it).parentFile }
+      val taken = number("datetaken")
+      rows += LibraryRow(
+        id = number("_id"),
+        name = text("_display_name") ?: continue,
+        mime = text("mime_type"),
+        size = number("_size"),
+        date = if (taken > 0) taken else number("date_modified") * 1000,
+        folderId = text("bucket_id") ?: parent?.path ?: "",
+        folder = text("bucket_display_name") ?: parent?.name ?: "",
+        durationMs = number("duration"),
+        width = number("width").toInt(),
+        height = number("height").toInt(),
+        title = known("title"),
+        artist = known("artist"),
+        album = known("album"),
+        albumId = text("album_id"),
+        locked = number("is_drm") != 0L,
+      )
+    }
+    return rows
+  }
+
+  fun describe(kind: LibraryKind, row: LibraryRow): Map<String, Any?> {
+    val uri = ContentUris.withAppendedId(kind.table, row.id).toString()
+    return mapOf(
+      "id" to row.id.toString(),
+      "uri" to uri,
+      "name" to row.name,
+      "title" to row.title,
+      "mime" to row.mime,
+      "sizeBytes" to row.size.toDouble(),
+      "date" to row.date.toDouble(),
+      "folder" to row.folder,
+      "durationMs" to row.durationMs.toDouble(),
+      "width" to row.width,
+      "height" to row.height,
+      "artist" to row.artist,
+      "album" to row.album,
+      "thumbUri" to if (kind == LibraryKind.AUDIO) row.albumId?.let { "content://media/external/audio/albumart/$it" } else uri,
+      "locked" to row.locked,
+    )
+  }
+
+  private companion object {
+    const val REFRESH_MS = 10_000L
+  }
+}

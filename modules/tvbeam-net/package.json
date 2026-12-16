@@ -1,0 +1,6 @@
+{
+  "name": "tvbeam-net",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Home network helpers: Wi-Fi state, SSDP search, mDNS browse, HTTP to LAN devices over the Wi-Fi network"
+}

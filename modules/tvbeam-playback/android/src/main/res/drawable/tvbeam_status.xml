@@ -1,0 +1,12 @@
+<!-- The logo (design/logo/icon.svg) in one colour: TV with its stand, the phone in front of it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="92" android:viewportHeight="92">
+  <path
+    android:fillColor="#FFFFFFFF"
+    android:fillType="evenOdd"
+    android:pathData="M28,14h52a6,6 0,0 1,6 6v30a6,6 0,0 1,-6 6H42V43a10,10 0,0 0,-10 -10H22V20a6,6 0,0 1,6 -6z M62,27m-5,0a5,5 0,1 0,10 0a5,5 0,1 0,-10 0z M48,50h32L66,35l-8,9l-4,-4z" />
+  <path android:fillColor="#FFFFFFFF" android:pathData="M44,62h26v6H44z" />
+  <path
+    android:fillColor="#FFFFFFFF"
+    android:fillType="evenOdd"
+    android:pathData="M11,38h21a5,5 0,0 1,5 5v36a5,5 0,0 1,-5 5H11a5,5 0,0 1,-5 -5V43a5,5 0,0 1,5 -5z M12,44v27h19V44z" />
+</vector>

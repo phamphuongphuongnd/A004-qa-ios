@@ -1,0 +1,6 @@
+{
+  "name": "tvbeam-playback",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Casting notification, lock screen controls, wake locks and volume keys (Android service + MediaSession, iOS Now Playing)"
+}

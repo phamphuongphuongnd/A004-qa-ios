@@ -1,0 +1,6 @@
+{
+  "name": "tvbeam-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LAN file server for TVs (Range, token paths, SSE page), random-access file reader, TV-sized photos, phone library and Files access"
+}

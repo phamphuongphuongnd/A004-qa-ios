@@ -1,0 +1,6 @@
+{
+  "name": "tvbeam-smb",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SMB2/3 network folders (Android only): connect, list, and read at any position for modules/tvbeam-server"
+}

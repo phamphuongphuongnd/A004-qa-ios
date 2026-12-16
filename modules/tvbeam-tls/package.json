@@ -1,0 +1,6 @@
+{
+  "name": "tvbeam-tls",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TCP / TLS to a TV on the home network: pinned certificate, client certificate whose key never leaves the phone, Wake-on-LAN (src/remotes)"
+}

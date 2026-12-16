@@ -1,0 +1,9 @@
+{
+  "platforms": ["android", "apple"],
+  "android": {
+    "modules": ["com.mandaglobalvn.tvbeam.tls.TVBeamTlsModule"]
+  },
+  "apple": {
+    "modules": ["TVBeamTlsModule"]
+  }
+}

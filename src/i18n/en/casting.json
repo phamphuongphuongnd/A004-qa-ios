@@ -1,0 +1,19 @@
+{
+  "notification": {
+    "channel": "Casting controls",
+    "castingTo": "Casting to {{tv}}",
+    "previous": "Previous",
+    "play": "Play",
+    "pause": "Pause",
+    "next": "Next",
+    "stop": "Stop casting"
+  },
+  "tvPage": {
+    "ready": "Ready. Pick something on your phone.",
+    "start": "Start",
+    "pressOk": "Press OK on your remote once so this screen can play sound.",
+    "ended": "Casting ended. You can close this page.",
+    "busy": "Another screen is already connected.",
+    "busyNote": "Stop casting on the phone, then open the link again."
+  }
+}

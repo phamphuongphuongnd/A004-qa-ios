@@ -1,0 +1,218 @@
+name: QA iOS
+
+# A004 TVBeam. Release build for the iOS Simulator (no signing, no secrets, no Apple account) and a smoke launch.
+# Step 2 round: does the Swift of the native modules COMPILE, do the pods link, does the app OPEN. No UI flows yet
+# (Step 6 adds Maestro, from the A003 / A008 layout: qa/maestro/<lane>/).
+#
+# Starts when a snapshot is pushed to a branch `qa-ios/<name>` (never a plain `qa-ios` branch: git refuses
+# qa-ios/<name> while it exists), or by hand (workflow_dispatch: works once this file is on the default branch).
+# Jobs:
+#   ts     (Linux)  npm ci, types, lint, jest: the snapshot must stand on its own, without docs/ and the rest.
+#   build  (macOS)  expo prebuild → pod install → xcodebuild Release → checks → smoke launch. Red when a Swift file does
+#                   not compile; summary.txt then lists EVERY error (file:line:column: text) and the other targets
+#                   are still built (continue-after-errors), so one run shows them all.
+# Evidence: artifact qa-ios-<run>: summary.txt first, then build-errors.txt, xcodebuild.log.gz, screens/*.png.
+# Cache: the built app (+ project files the checks read) by hash of the sources; a run with the same sources checks the
+# cached app again but does not rebuild it. Change plugins/cachebust.txt for a fresh build.
+# TVBEAM_IOS_MULTICAST stays off here: DLNA on iPhone needs Apple's entitlement (docs/adr/0002).
+on:
+  push:
+    branches: ['qa-ios/**']
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: 'macOS runner label'
+        default: 'macos-26'
+      device:
+        description: 'Simulator device type name (newest runtime on the runner)'
+        default: 'iPhone 16'
+      rebuild:
+        description: 'Ignore the cached app and build again'
+        type: boolean
+        default: false
+
+concurrency:
+  group: qa-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ts:
+    name: Types, lint, tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+
+  build:
+    name: Build simulator app + smoke launch
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    timeout-minutes: 120
+    env:
+      QA_OUT: out
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        id: tool
+        run: |
+          mkdir -p out build
+          xcodebuild -version
+          sw_vers
+          echo "xcode=$(xcodebuild -version | head -1 | tr ' ' '-')" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Restore built app (skips the build when the sources did not change)
+        id: appcache
+        if: ${{ !inputs.rebuild }}
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            build/app
+            build/meta
+          key: qa-ios-app-${{ steps.tool.outputs.xcode }}-${{ hashFiles('package-lock.json', 'app.json', 'app.config.js', 'index.ts', 'babel.config.js', 'metro.config.js', 'react-native.config.js', 'tsconfig.json', 'app/**', 'src/**', 'assets/**', 'modules/**', 'plugins/**', 'drizzle/**') }}
+
+      - name: npm ci
+        if: steps.appcache.outputs.cache-hit != 'true'
+        run: npm ci
+
+      - name: expo prebuild (clean)
+        if: steps.appcache.outputs.cache-hit != 'true'
+        run: npx expo prebuild -p ios --clean --no-install
+
+      - name: CocoaPods cache
+        if: steps.appcache.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/CocoaPods
+          key: qa-ios-pods-${{ hashFiles('package-lock.json', 'app.json') }}
+          restore-keys: qa-ios-pods-
+
+      - name: pod install
+        if: steps.appcache.outputs.cache-hit != 'true'
+        working-directory: ios
+        env:
+          RCT_USE_PREBUILT_RNCORE: '1'
+          RCT_USE_RN_DEP: '1'
+        # The prebuilt Hermes / React Native tarballs come from repo.reactnative.dev, which sometimes resets the connection.
+        run: |
+          for i in 1 2 3; do
+            pod install 2>&1 | tee ../out/pod-install.log && exit 0
+            echo "pod install failed (attempt $i), retrying in 20 s"
+            sleep 20
+          done
+          exit 1
+
+      # The project files the checks read: kept with the cached app so that a cache hit is checked the same way.
+      - name: Project files for the checks
+        if: steps.appcache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p build/meta
+          cp ios/Podfile.lock build/meta/
+          cp "$(ls -d ios/*/ | grep -v Pods | head -1)AppDelegate.swift" build/meta/
+          cp "$(ls -d ios/*/ | grep -v Pods | head -1)Info.plist" build/meta/
+          cp "$(ls -d ios/*/ | grep -v Pods | head -1)"*.entitlements build/meta/ 2>/dev/null || true
+          cp ios/Pods/Target\ Support\ Files/Pods-*/ExpoModulesProvider.swift build/meta/ 2>/dev/null || cp "$(find ios -name ExpoModulesProvider.swift | head -1)" build/meta/ 2>/dev/null || true
+          ls build/meta
+
+      # Every module of modules/ that lists "apple" must be a pod in Podfile.lock (the list comes from modules/*, not from
+      # this file), Cast must start before the options are set, and no multicast entitlement while the flag is off.
+      - name: Check the generated project
+        id: project
+        continue-on-error: true
+        run: node qa/ios/check-project.mjs build/meta
+
+      - name: Build with xcodebuild (Release, simulator, unsigned, keeps going after errors)
+        if: steps.appcache.outputs.cache-hit != 'true'
+        env:
+          # Release builds Metro's JS bundle too; an error there shows as a line without a file.
+          NODE_ENV: production
+        run: |
+          WS=$(ls -d ios/*.xcworkspace | head -1)
+          SCHEME=$(basename "$WS" .xcworkspace)
+          echo "workspace $WS scheme $SCHEME"
+          # One run lists every Swift error: other targets are built although one failed (a user default of Xcode, which
+          # xcodebuild reads too). Not verified on a runner yet: if the build stops at the first failing target, the run
+          # still lists that target's errors, and the next run the next target's.
+          defaults write com.apple.dt.Xcode IDEBuildOperationContinueBuildingAfterErrors -bool YES
+          set +e
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            build > build/xcodebuild.log 2>&1
+          echo $? > build/xcodebuild.code
+          set -e
+          cat build/xcodebuild.code
+          tail -300 build/xcodebuild.log > out/xcodebuild-tail.txt
+          gzip -k -9 build/xcodebuild.log && mv build/xcodebuild.log.gz out/
+          [ "$(cat build/xcodebuild.code)" = "0" ] || exit 0   # the next step reports and fails
+          APP=$(ls -d build/dd/Build/Products/Release-iphonesimulator/*.app | head -1)
+          mkdir -p build/app
+          cp -R "$APP" build/app/
+
+      - name: Every compile error in one list (red when the build failed)
+        if: steps.appcache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: node qa/ios/build-errors.mjs build/xcodebuild.log "$(cat build/xcodebuild.code)"
+
+      - name: Save built app
+        if: steps.appcache.outputs.cache-hit != 'true' && hashFiles('build/app/*.app/Info.plist') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            build/app
+            build/meta
+          key: ${{ steps.appcache.outputs.cache-primary-key }}
+
+      - name: Check the built app (Info.plist, privacy manifest, modules, share extension)
+        id: app
+        if: hashFiles('build/app/*.app/Info.plist') != ''
+        continue-on-error: true
+        run: node qa/ios/check-app.mjs "$(ls -d build/app/*.app | head -1)"
+
+      - name: Smoke launch (open, wait, screenshot, every screen by link, background and back)
+        id: smoke
+        if: hashFiles('build/app/*.app/Info.plist') != ''
+        continue-on-error: true
+        timeout-minutes: 25
+        env:
+          DEVICE: ${{ inputs.device || 'iPhone 16' }}
+        run: bash qa/ios/smoke.sh "$(ls -d build/app/*.app | head -1)"
+
+      - name: Results
+        if: always()
+        run: |
+          [ -f out/summary.txt ] || echo "no summary: the job stopped before any check" > out/summary.txt
+          { echo '```'; cat out/summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          # Pictures a few hundred KB each, not MB (slow downloads).
+          for f in out/screens/*.png; do [ -f "$f" ] && sips -Z 640 "$f" >/dev/null 2>&1; done
+          true
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-ios-${{ github.run_number }}
+          path: out
+          retention-days: 3
+          overwrite: true
+
+      - name: Verdict
+        if: always()
+        run: |
+          if grep -q '^FAIL' out/summary.txt; then
+            echo "::error::red: $(grep -c '^FAIL' out/summary.txt) check(s) failed, see summary.txt"
+            grep '^FAIL' out/summary.txt | head -30
+            exit 1
+          fi
+          grep -q 'Smoke' out/summary.txt || { echo '::error::no smoke launch result'; exit 1; }
+          echo "green: compiled, opened, no crash"

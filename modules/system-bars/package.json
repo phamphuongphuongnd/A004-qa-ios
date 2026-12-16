@@ -1,0 +1,6 @@
+{
+  "name": "system-bars",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Android status + navigation bar appearance through the platform WindowInsetsController (A006 B-12), for the activity and every <Modal> window"
+}

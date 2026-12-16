@@ -1,0 +1,22 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.mandaglobalvn.tvbeam'
+version = '1.0.0'
+
+android {
+  namespace "com.mandaglobalvn.tvbeam.smb"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+    consumerProguardFiles 'consumer-rules.pro'
+  }
+}
+
+dependencies {
+  implementation project(':tvbeam-server')
+  // Apache-2.0. Brings asn-one (Apache-2.0), mbassador (MIT), slf4j-api (MIT), bcprov-jdk18on (Bouncy Castle Licence, MIT style).
+  implementation 'com.hierynomus:smbj:0.14.0'
+}

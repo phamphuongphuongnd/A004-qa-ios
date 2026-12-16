@@ -1,0 +1,6 @@
+{
+  "name": "tvbeam-cast",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Android only: settings of the Google Cast SDK and the TV's error codes, which react-native-google-cast leaves out"
+}

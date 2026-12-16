@@ -1,0 +1,20 @@
+{
+  "platforms": [
+    "apple",
+    "android"
+  ],
+  "apple": {
+    "modules": [
+      "TvbeamServerModule",
+      "TvbeamFilesModule",
+      "TvbeamLibraryModule"
+    ]
+  },
+  "android": {
+    "modules": [
+      "com.mandaglobalvn.tvbeam.server.TvbeamServerModule",
+      "com.mandaglobalvn.tvbeam.server.TvbeamFilesModule",
+      "com.mandaglobalvn.tvbeam.server.TvbeamLibraryModule"
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.mandaglobalvn.tvbeam'
+version = '1.0.0'
+
+android {
+  namespace "com.mandaglobalvn.tvbeam.server"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  testImplementation 'junit:junit:4.13.2' // EPL-1.0, tests only: never in the app
+}

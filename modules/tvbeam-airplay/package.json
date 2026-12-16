@@ -1,0 +1,6 @@
+{
+  "name": "tvbeam-airplay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "iPhone only: plays a file of the phone on the AirPlay receiver iOS is connected to"
+}

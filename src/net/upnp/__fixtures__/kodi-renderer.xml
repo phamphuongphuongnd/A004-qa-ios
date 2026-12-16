@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<root configId="12825" xmlns="urn:schemas-upnp-org:device-1-0" xmlns:dlna="urn:schemas-dlna-org:device-1-0">
+  <specVersion>
+    <major>1</major>
+    <minor>1</minor>
+  </specVersion>
+  <device>
+    <deviceType>urn:schemas-upnp-org:device:MediaRenderer:1</deviceType>
+    <friendlyName>Living Room Kodi</friendlyName>
+    <manufacturer>XBMC Foundation</manufacturer>
+    <manufacturerURL>http://kodi.tv/</manufacturerURL>
+    <modelDescription>Kodi - Media Renderer</modelDescription>
+    <modelName>Kodi</modelName>
+    <modelNumber>21.3 (21.3.0) Git:20251031-a3a448d26b</modelNumber>
+    <modelURL>http://kodi.tv/</modelURL>
+    <UDN>uuid:11111111-2222-3333-4444-555555555555</UDN>
+    <presentationURL>http://100.64.0.10:8080/</presentationURL>
+    <dlna:X_DLNADOC xmlns:dlna="urn:schemas-dlna-org:device-1-0">DMR-1.50</dlna:X_DLNADOC>
+    <iconList>
+      <icon>
+        <mimetype>image/png</mimetype>
+        <width>256</width>
+        <height>256</height>
+        <depth>8</depth>
+        <url>/icon256x256.png</url>
+      </icon>
+      <icon>
+        <mimetype>image/png</mimetype>
+        <width>120</width>
+        <height>120</height>
+        <depth>8</depth>
+        <url>/icon120x120.png</url>
+      </icon>
+      <icon>
+        <mimetype>image/png</mimetype>
+        <width>48</width>
+        <height>48</height>
+        <depth>8</depth>
+        <url>/icon48x48.png</url>
+      </icon>
+      <icon>
+        <mimetype>image/png</mimetype>
+        <width>32</width>
+        <height>32</height>
+        <depth>8</depth>
+        <url>/icon32x32.png</url>
+      </icon>
+      <icon>
+        <mimetype>image/png</mimetype>
+        <width>16</width>
+        <height>16</height>
+        <depth>8</depth>
+        <url>/icon16x16.png</url>
+      </icon>
+    </iconList>
+    <serviceList>
+      <service>
+        <serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType>
+        <serviceId>urn:upnp-org:serviceId:AVTransport</serviceId>
+        <SCPDURL>/AVTransport/11111111-2222-3333-4444-555555555555/scpd.xml</SCPDURL>
+        <controlURL>/AVTransport/11111111-2222-3333-4444-555555555555/control.xml</controlURL>
+        <eventSubURL>/AVTransport/11111111-2222-3333-4444-555555555555/event.xml</eventSubURL>
+      </service>
+      <service>
+        <serviceType>urn:schemas-upnp-org:service:ConnectionManager:1</serviceType>
+        <serviceId>urn:upnp-org:serviceId:ConnectionManager</serviceId>
+        <SCPDURL>/ConnectionManager/11111111-2222-3333-4444-555555555555/scpd.xml</SCPDURL>
+        <controlURL>/ConnectionManager/11111111-2222-3333-4444-555555555555/control.xml</controlURL>
+        <eventSubURL>/ConnectionManager/11111111-2222-3333-4444-555555555555/event.xml</eventSubURL>
+      </service>
+      <service>
+        <serviceType>urn:schemas-upnp-org:service:RenderingControl:1</serviceType>
+        <serviceId>urn:upnp-org:serviceId:RenderingControl</serviceId>
+        <SCPDURL>/RenderingControl/11111111-2222-3333-4444-555555555555/scpd.xml</SCPDURL>
+        <controlURL>/RenderingControl/11111111-2222-3333-4444-555555555555/control.xml</controlURL>
+        <eventSubURL>/RenderingControl/11111111-2222-3333-4444-555555555555/event.xml</eventSubURL>
+      </service>
+    </serviceList>
+  </device>
+</root>
