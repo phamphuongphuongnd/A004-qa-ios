@@ -1,7 +1,7 @@
 /**
  * The generated iOS project, before it is built: node qa/ios/check-project.mjs <meta dir>
  * <meta dir> (filled by the workflow, cached with the app): Podfile.lock, AppDelegate.swift, *.entitlements,
- * ExpoModulesProvider.swift.
+ * ExpoModulesProvider.swift, Info.plist, PrivacyInfo.xcprivacy, project.pbxproj, ShareExtension-Info.plist.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -9,7 +9,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 import { iosModules, report } from './lib.mjs';
-import { expected, plistChecks } from './plist-rules.mjs';
+import { expected, plistChecks, privacyChecks, shareChecks, shareTargetChecks } from './plist-rules.mjs';
 
 const meta = process.argv[2] ?? 'build/meta';
 const read = (name) => (existsSync(path.join(meta, name)) ? readFileSync(path.join(meta, name), 'utf8') : null);
@@ -46,13 +46,17 @@ else {
   }
 }
 
-// Info.plist as prebuild wrote it: what is wrong here would otherwise show only after the 30 minutes of the build.
-const sourcePlist = read('Info.plist');
-if (!sourcePlist) r.warn('Info.plist of the project not found');
-else {
-  const text = () => execFileSync('plutil', ['-convert', 'json', '-o', '-', path.join(meta, 'Info.plist')], { encoding: 'utf8' });
-  for (const [good, line, detail] of plistChecks(JSON.parse(text()), expected())) r.expect(good, `Info.plist: ${line}`, detail);
-}
+// Plists and the project as prebuild and pod install left them: what is wrong here would otherwise show only after the build.
+const plist = (name) => JSON.parse(execFileSync('plutil', ['-convert', 'json', '-o', '-', path.join(meta, name)], { encoding: 'utf8' }));
+const all = (checks, prefix = '') => checks.forEach(([good, line, detail]) => r.expect(good, `${prefix}${line}`, detail));
+const want = expected();
+if (!read('Info.plist')) r.warn('Info.plist of the project not found');
+else all(plistChecks(plist('Info.plist'), want), 'Info.plist: ');
+if (!read('PrivacyInfo.xcprivacy')) r.fail('PrivacyInfo.xcprivacy of the project not found');
+else all(privacyChecks(plist('PrivacyInfo.xcprivacy'), want));
+all(shareTargetChecks(read('project.pbxproj') ?? ''));
+if (!read('ShareExtension-Info.plist')) r.fail('ShareExtension-Info.plist not found in its own folder');
+else all(shareChecks(plist('ShareExtension-Info.plist'), want, false));
 
 const multicast = process.env.TVBEAM_IOS_MULTICAST === '1';
 const files = existsSync(meta) ? readdirSync(meta).filter((f) => f.endsWith('.entitlements')) : [];

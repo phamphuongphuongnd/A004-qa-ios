@@ -66,6 +66,14 @@ jobs:
           sw_vers
           echo "xcode=$(xcodebuild -version | head -1 | tr ' ' '-')" >> "$GITHUB_OUTPUT"
 
+      # The first start of a new simulator takes 4 to 10 minutes: done now, beside the downloads (qa/ios/sim.sh says why).
+      - name: Simulator, first start (in the background)
+        env:
+          DEVICE: ${{ inputs.device || 'iPhone 16' }}
+        run: |
+          mkdir -p build/sim
+          nohup bash qa/ios/sim.sh early > build/sim/early.log 2>&1 < /dev/null &
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -124,6 +132,9 @@ jobs:
           cp "${APPDIR}AppDelegate.swift" build/meta/
           cp "${APPDIR}Info.plist" build/meta/
           cp "$APPDIR"*.entitlements build/meta/ 2>/dev/null || true
+          cp "${APPDIR}PrivacyInfo.xcprivacy" build/meta/ 2>/dev/null || true
+          cp ios/ShareExtension/*.entitlements ios/ShareExtension/ShareExtension-Info.plist build/meta/ 2>/dev/null || true
+          cp "$(ls -d ios/*.xcodeproj | head -1)/project.pbxproj" build/meta/
           cp ios/Pods/Target\ Support\ Files/Pods-*/ExpoModulesProvider.swift build/meta/ 2>/dev/null || cp "$(find ios -name ExpoModulesProvider.swift | head -1)" build/meta/ 2>/dev/null || true
           ls build/meta
 
@@ -186,7 +197,7 @@ jobs:
         id: smoke
         if: hashFiles('build/app/*.app/Info.plist') != ''
         continue-on-error: true
-        timeout-minutes: 25
+        timeout-minutes: 60
         env:
           DEVICE: ${{ inputs.device || 'iPhone 16' }}
         run: bash qa/ios/smoke.sh "$(ls -d build/app/*.app | head -1)"

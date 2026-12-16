@@ -35,6 +35,21 @@ async function settle(p: Promise<unknown>, ms = 10_000): Promise<unknown> {
 const players = (s: TargetState[]) => s.map((x) => x.player).filter((p, i, a) => p !== a[i - 1]);
 
 describe('playing', () => {
+  it('finishes when the film ends between the question about the state and the one about the position', async () => {
+    const { session, lab, tv, states } = await start({ durationMs: 8000 });
+    expect(await settle(session.load(request()))).toBe('ok');
+    let hit = false;
+    lab.hooks.before = async (body) => {
+      // The TV said "playing"; the film is over before the next question arrives.
+      if (hit || !body.includes('GetPositionInfo') || tv.position() < 6_500) return;
+      hit = true;
+      await new Promise((ok) => setTimeout(ok, 2_000));
+    };
+    await tick(20_000);
+    expect(hit).toBe(true);
+    expect(session.getState()).toMatchObject({ connection: 'connected', player: 'finished', positionMs: 8000 });
+    expect(states.every((x) => x.connection === 'connected')).toBe(true);
+  });
   it('loads, plays to the end, and reports the TV position every second', async () => {
     const { session, states, lab, tv } = await start({ durationMs: 8000 });
     expect(session.capabilities).toEqual({ photo: true, video: true, audio: true, seek: true, volume: true, subtitles: 'plain', rotateVideo: false });
@@ -423,6 +438,25 @@ describe('losing the TV', () => {
     expect(session.getState().connection).toBe('connected');
     lab.setWifi({ connected: true, ip: '10.0.0.8', networkId: 'cafe' });
     expect(session.getState()).toMatchObject({ connection: 'ended', endReason: 'networkChanged' });
+  });
+  it.each([
+    [5_000, 'playing', undefined],
+    [20_000, 'idle', 'takenOver'],
+  ])('the TV stops %i ms after the connection is back: %s', async (later, player, endReason) => {
+    const { session, lab, tv } = await start();
+    await settle(session.load(request()));
+    await tick(30_000);
+    lab.setWifi({ connected: false });
+    lab.down.set(HOST, 'timeout');
+    await tick(4000);
+    lab.down.clear();
+    lab.setWifi({ connected: true, ip: '192.168.1.20', networkId: 'home' });
+    await tick(later);
+    const at = session.getState().positionMs;
+    tv.remoteStop(); // its buffer is empty, or somebody took the remote: it looks the same
+    await tick(8000);
+    expect(session.getState()).toMatchObject({ player, ...(endReason ? { endReason } : { connection: 'connected' }) });
+    if (!endReason) expect(session.getState().positionMs).toBeGreaterThan(at);
   });
   it('asks once more when the phone slept through the 30 seconds', async () => {
     const { session, lab } = await start();

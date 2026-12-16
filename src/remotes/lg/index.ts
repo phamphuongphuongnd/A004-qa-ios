@@ -7,7 +7,7 @@ import { fromUtf8 } from '../link/bytes';
 import { LinkError, toRemoteError } from '../link/link';
 import { WsRefused } from '../link/ws';
 import {
-  abortable, ALLOW_LIMIT_MS, APP_NAME, goodMacs, OPEN_LIMIT_MS, packSecret, readSecret, within, type RemoteDeps, type Secret,
+  abortable, ALLOW_LIMIT_MS, APP_NAME, goodMacs, OPEN_LIMIT_MS, packSecret, readSecret, within, xmlTag, type RemoteDeps, type Secret,
 } from '../shared';
 import { RemoteError, type RemoteProvider } from '../types';
 import { LgConnection } from './connection';
@@ -85,10 +85,6 @@ async function macsOf(ssap: Ssap): Promise<string[]> {
   return goodMacs([record(p?.wiredInfo).macAddress, record(p?.wifiInfo).macAddress]);
 }
 
-const tag = (xml: string, name: string) =>
-  (new RegExp(`<${name}>([^<]*)</${name}>`, 'i').exec(xml)?.[1] ?? '')
-    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&').trim();
-
 export function createLgRemote(deps: RemoteDeps): RemoteProvider {
   const { net, http } = deps;
 
@@ -129,8 +125,8 @@ export function createLgRemote(deps: RemoteDeps): RemoteProvider {
               );
             }
             if (signal.aborted) return;
-            const model = tag(xml, 'modelNumber') || tag(xml, 'modelName');
-            onFound({ id: idOf(uuid), brand: 'lg', name: tag(xml, 'friendlyName') || 'LG TV', ...(model ? { model } : {}), ip });
+            const model = xmlTag(xml, 'modelNumber') || xmlTag(xml, 'modelName');
+            onFound({ id: idOf(uuid), brand: 'lg', name: xmlTag(xml, 'friendlyName') || 'LG TV', ...(model ? { model } : {}), ip });
           })();
         },
         signal,

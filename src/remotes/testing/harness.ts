@@ -4,11 +4,9 @@ import { request } from 'node:http';
 
 import type { LanNetwork, MdnsService, SsdpAnswer, WifiState } from '@/net/types';
 
-import { createAndroidTvRemote } from '../androidtv';
+import { createProviders } from '../brands';
 import type { NativeTls } from '../link/native';
 import { createWire } from '../link/link';
-import { createLgRemote } from '../lg';
-import { createSamsungRemote } from '../samsung';
 import type { RemoteDeps, RemoteHttp } from '../shared';
 import type { PairingUi, RemoteBrand, RemoteProvider } from '../types';
 
@@ -32,12 +30,16 @@ export interface MockTv {
   on(): Promise<void>;
   newCertificate(): Promise<void>;
   update?(): Promise<void>;
+  idle?(how?: 'refused' | 'silent'): void;
+  uuid?: string;
 }
 type Start = (quirks?: Record<string, unknown>) => Promise<MockTv>;
 const STARTS: Record<RemoteBrand, Start> = {
   samsung: (require('../../../qa/mocks/samsung') as { startSamsung: Start }).startSamsung,
   lg: (require('../../../qa/mocks/lg') as { startLg: Start }).startLg,
   androidtv: (require('../../../qa/mocks/androidtv') as { startAndroidTv: Start }).startAndroidTv,
+  roku: (require('../../../qa/mocks/roku') as { startRoku: Start }).startRoku,
+  firetv: (require('../../../qa/mocks/firetv') as { startFireTv: Start }).startFireTv,
 };
 
 export const TV_IP = '192.168.1.50';
@@ -122,7 +124,7 @@ export function makeRig(): Rig {
   };
   return {
     deps, net, native, renewed,
-    providers: { samsung: createSamsungRemote(deps), lg: createLgRemote(deps), androidtv: createAndroidTvRemote(deps) },
+    providers: Object.fromEntries(createProviders(deps).map((p) => [p.brand, p])) as Record<RemoteBrand, RemoteProvider>,
     async start(brand, quirks, ip = TV_IP) {
       const tv = await STARTS[brand](quirks);
       all.add(tv);

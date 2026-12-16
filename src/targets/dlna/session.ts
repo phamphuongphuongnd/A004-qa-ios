@@ -27,6 +27,8 @@ export interface SessionDeps {
   now?: () => number;
 }
 
+/** This much of the film played after a silence: the TV reads the file again. */
+const GAP_OVER_MS = 15_000;
 /** §3.7 */
 const LOST_MS = 30_000;
 /** The TV took the file but never started it. */
@@ -64,8 +66,13 @@ interface Playing {
   asked: { what: 'play' | 'pause'; at: number } | null;
   stoppedPolls: number;
   errorPolls: number;
-  /** Silence happened: a stop found afterwards is the gap's doing, not the user's. */
-  gap: boolean;
+  /**
+   * Where the film was when the TV answered again after a silence; null = no silence lately. A stop found soon after is the
+   * gap's doing, not the user's: the TV plays on from its buffer, or hangs, and gives up only some seconds later.
+   */
+  gap: number | null;
+  /** Position 0, this many times in a row. */
+  zeroPolls: number;
   photoStopped: boolean;
   done: boolean;
 }
@@ -172,7 +179,8 @@ export class DlnaSession implements TargetSession {
       asked: null,
       stoppedPolls: 0,
       errorPolls: 0,
-      gap: false,
+      gap: null,
+      zeroPolls: 0,
       photoStopped: false,
       done: false,
     };
@@ -537,10 +545,10 @@ export class DlnaSession implements TargetSession {
     if (tv === 'STOPPED' || tv === 'NO_MEDIA_PRESENT') return this.observeStop(p, now, awake);
     p.stoppedPolls = 0;
     if (tv === 'PLAYING' || (tv === 'PAUSED_PLAYBACK' && p.startedAt !== null)) {
-      p.gap = false;
       p.startedAt ??= awake;
       const running = tv === 'PLAYING';
       this.track(p, photo ? undefined : where?.positionMs, running, now, awake);
+      if (p.gap !== null && (photo || Math.abs(p.position.ms - p.gap) >= GAP_OVER_MS)) p.gap = null;
       const player = p.pendingSeek && running ? 'loading' : running ? 'playing' : 'paused';
       const positionMs = p.pendingSeek ? p.pendingSeek.ms : p.position.ms;
       this.set({ player, positionMs, at: now, durationMs: photo ? undefined : p.durationMs });
@@ -563,6 +571,9 @@ export class DlnaSession implements TargetSession {
     const ms = reported ?? p.position.ms + (p.position.running && running ? now - p.position.at : 0);
     const s = p.settling;
     if (p.request.item.kind === 'photo') return;
+    // "Playing, at 0" once, in the middle: it is just ending, and the film would look cut off at 0. Twice is the truth.
+    p.zeroPolls = reported === 0 ? p.zeroPolls + 1 : 0;
+    if (reported === 0 && p.moved && !s && p.zeroPolls < 2) return;
     if (s && reported !== undefined) {
       const near = Math.abs(reported - s.to) <= 3_000 + (awake - s.since);
       if (!near && awake < s.until) return;
@@ -597,7 +608,7 @@ export class DlnaSession implements TargetSession {
     }
     if (photo) {
       // Some TVs count a photo as finished as soon as it is drawn; it stays on screen.
-      if (p.gap) return this.reload(p);
+      if (p.gap !== null) return this.reload(p);
       if (p.photoStopped || awake - p.startedAt < PHOTO_SETTLE_MS) p.photoStopped = true;
       else if (p.stoppedPolls >= 2) this.close('takenOver');
       return;
@@ -608,7 +619,7 @@ export class DlnaSession implements TargetSession {
       this.set({ player: 'finished', positionMs: p.durationMs ?? p.position.ms });
       return;
     }
-    if (p.gap) return this.reload(p);
+    if (p.gap !== null) return this.reload(p);
     if (p.errorPolls >= 2 || (!p.moved && awake - p.startedAt < 10_000)) return this.fail('unknown');
     // Seen once, it can be a hiccup while the TV jumps or buffers.
     if (p.stoppedPolls >= 2) this.close('takenOver');
@@ -616,7 +627,7 @@ export class DlnaSession implements TargetSession {
 
   /** §3.7: back within 30 seconds → go on at the same place. */
   private reload(p: Playing): void {
-    const startMs = p.request.item.kind === 'photo' ? 0 : p.position.ms;
+    const startMs = p.request.item.kind === 'photo' ? 0 : (p.pendingSeek?.ms ?? p.position.ms);
     void this.load({ ...p.request, startMs, durationMs: p.durationMs }).catch(() => {}); // load() reports it in the state
   }
 
@@ -667,7 +678,7 @@ export class DlnaSession implements TargetSession {
     if (this.silentSince === null || this.closed) return;
     this.silentSince = null;
     clearTimeout(this.lostTimer);
-    if (this.playing) this.playing.gap = true;
+    if (this.playing) this.playing.gap = this.playing.position.ms;
     this.set({ connection: 'connected' });
   }
 

@@ -11,14 +11,13 @@ import { AppState } from 'react-native';
 import { db, forgetDevice, getDevice, getSettings, rememberRemote, setSettings } from '@/db';
 import type { LanNetwork } from '@/net/types';
 
-import { createAndroidTvRemote } from './androidtv';
+import { createProviders } from './brands';
 import { createWire } from './link/link';
 import { nativeTls } from './link/native';
-import { createLgRemote } from './lg';
 import { RemoteManager, type RemoteSnapshot } from './manager';
-import { createSamsungRemote } from './samsung';
 import { readSecret, type RemoteDeps, type RemoteHttp } from './shared';
 
+export { remoteBrands } from './brands';
 export { homeIp, SEARCH_MS, WAKE_MS } from './manager';
 export type { PairingState, RemoteManager, RemoteSnapshot, RemoteStatus, SearchState, WakeState } from './manager';
 export { touchpad, TOUCHPAD_IDLE } from './touchpad';
@@ -44,7 +43,7 @@ export function initRemotes({ net, http }: { net: LanNetwork; http: RemoteHttp }
   // Only while the phone is unlocked, and never carried to another phone: the TV knows this one.
   const options = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
   const made = new RemoteManager({
-    providers: [createSamsungRemote(deps), createLgRemote(deps), createAndroidTvRemote(deps)],
+    providers: createProviders(deps),
     net,
     store: {
       get: (id) => getDevice(db, id)?.remote ?? null,

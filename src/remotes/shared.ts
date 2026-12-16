@@ -37,6 +37,8 @@ export interface Secret {
   pin?: string | null;
   tls?: boolean;
   macs?: string[];
+  /** Fire TV: it said it has no say over the volume. */
+  noVolume?: boolean;
 }
 export const packSecret = (s: Secret): string => JSON.stringify(s);
 export function readSecret(text: string): Secret {
@@ -154,3 +156,26 @@ export async function searchAll(searches: Promise<void>[]): Promise<void> {
   const failed = ends.find((e) => e.status === 'rejected');
   if (failed && ends.every((e) => e.status === 'rejected')) throw failed.reason;
 }
+
+export const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, Math.max(0, ms)));
+
+/** Jobs one after another, in the order they came; one that fails does not stop the next. */
+export function inLine(): <T>(job: () => Promise<T>) => Promise<T> {
+  let last: Promise<unknown> = Promise.resolve();
+  return (job) => {
+    const mine = last.then(job);
+    last = mine.catch(() => {});
+    return mine;
+  };
+}
+
+/** One value out of the small XML files TVs describe themselves with; '' = not there. */
+export const xmlTag = (xml: string, name: string): string => xmlText(new RegExp(`<${name}(?:\\s[^>]*)?>([^<]*)</${name}>`, 'i').exec(xml)?.[1] ?? '');
+export const xmlText = (raw: string): string =>
+  raw
+    .replace(/&#(x[0-9a-f]+|\d+);/gi, (all, n: string) => {
+      const code = /^x/i.test(n) ? parseInt(n.slice(1), 16) : Number(n);
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : all;
+    })
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&')
+    .trim();

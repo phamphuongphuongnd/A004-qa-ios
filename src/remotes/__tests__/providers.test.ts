@@ -27,7 +27,9 @@ async function paired(brand: RemoteBrand, quirks?: Record<string, unknown>) {
   };
   return { mock, device, secret, join };
 }
+/** Roku and Fire TV work differently enough to have their own file. */
 const BRANDS: RemoteBrand[] = ['samsung', 'lg', 'androidtv'];
+const ALL: RemoteBrand[] = [...BRANDS, 'roku', 'firetv'];
 const pressed = (brand: RemoteBrand, m: MockTv) => m.tv[brand === 'lg' ? 'buttons' : 'keys'] as unknown[];
 
 describe.each(BRANDS)('%s', (brand) => {
@@ -35,7 +37,7 @@ describe.each(BRANDS)('%s', (brand) => {
     const mock = await rig.start(brand);
     const d = await found(brand);
     expect(d).toMatchObject({ brand, ip: TV_IP });
-    for (const other of BRANDS) if (other !== brand) expect(await rig.providers[other].probe(TV_IP, never())).toBeNull();
+    for (const other of ALL) if (other !== brand) expect(await rig.providers[other].probe(TV_IP, never())).toBeNull();
     expect(await rig.providers[brand].probe('192.168.1.99', never())).toBeNull();
     // Looking must not put a question or a code on the TV.
     expect(mock.tv.prompts ?? mock.tv.codes).toBe(0);

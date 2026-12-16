@@ -5,6 +5,7 @@ import { eventually, FakeNet, makeRig, person, sleep, TV_IP, type Rig } from '..
 import { REMOTE_KEYS, RemoteError, type PairingUi, type RemoteConnection, type RemoteDevice, type RemoteProvider } from '../types';
 
 const TV: RemoteDevice = { id: 'tv-1', brand: 'samsung', name: 'Bedroom Samsung', ip: '192.168.1.50' };
+const SIX = { length: 6, digitsOnly: false };
 const OTHER: RemoteDevice = { id: 'tv-2', brand: 'lg', name: 'Kitchen LG', ip: '192.168.1.60' };
 
 /** A TV without a network: the test decides when it answers. */
@@ -82,7 +83,7 @@ function setup(start: { saved?: RemoteDevice[]; current?: string; net?: FakeNet 
   };
   const m = new RemoteManager(deps);
   managers.push(m);
-  return { tv, net, rows, secrets, m, woken, current: () => current };
+  return { tv, net, rows, secrets, m, deps, woken, current: () => current };
 }
 const managers: RemoteManager[] = [];
 const status = (m: RemoteManager) => m.getSnapshot().status;
@@ -95,6 +96,35 @@ const tick = async () => {
 afterEach(() => {
   managers.splice(0).forEach((m) => m.dispose());
   jest.useRealTimers();
+});
+
+describe('makers apart from each other', () => {
+  it('one that breaks at once, one that fails later: the others are still found', async () => {
+    const { tv, m, deps } = setup();
+    tv.found = [TV];
+    const broken = (how: () => Promise<void>): RemoteProvider => ({ ...tv.provider('roku'), discover: how });
+    (deps.providers as RemoteProvider[]).unshift(
+      broken(() => {
+        throw new Error('bug');
+      }),
+      broken(() => Promise.reject(new Error('later'))),
+    );
+    void m.search();
+    await eventually(() => m.getSnapshot().search.found.length === 1);
+    expect(m.getSnapshot().search).toMatchObject({ running: true, found: [TV] });
+  });
+  it('a maker that was switched off: its saved TV is not in hand, cannot be chosen or paired', async () => {
+    const roku: RemoteDevice = { id: 'r', brand: 'roku', name: 'Roku', ip: '192.168.1.70' };
+    const { tv, m } = setup({ saved: [TV, roku], current: 'row-r' });
+    m.attach();
+    expect(m.getSnapshot()).toMatchObject({ current: null, status: 'none' });
+    expect(await m.findByIp('roku', roku.ip)).toBeNull();
+    expect(await m.pair(roku)).toBeNull();
+    m.select('row-tv-1');
+    await reaches(m, 'connected');
+    m.select('row-r');
+    expect([m.getSnapshot().current?.id, status(m), tv.connects]).toEqual(['row-tv-1', 'connected', 1]);
+  });
 });
 
 describe('connection', () => {
@@ -417,9 +447,9 @@ describe('pairing', () => {
   });
   it('code: wrong once, then right', async () => {
     const { tv, m } = setup({ saved: [], current: '' });
-    tv.pairing = async (ui) => ((await ui.askCode(false)) === 'GOOD' || (await ui.askCode(true)) === 'GOOD' ? 's' : Promise.reject(new RemoteError('denied')));
+    tv.pairing = async (ui) => ((await ui.askCode(false, SIX)) === 'GOOD' || (await ui.askCode(true, SIX)) === 'GOOD' ? 's' : Promise.reject(new RemoteError('denied')));
     const done = m.pair(TV);
-    expect(m.getSnapshot().pairing).toMatchObject({ phase: 'code', wrongCode: false });
+    expect(m.getSnapshot().pairing).toMatchObject({ phase: 'code', code: SIX, wrongCode: false });
     m.submitCode('BAD');
     expect(m.getSnapshot().pairing?.phase).toBe('checking');
     m.submitCode('ignored: nobody asked');
@@ -552,7 +582,7 @@ describe('with a mock TV behind it', () => {
     const device = await m.findByIp(brand, TV_IP);
     const reader = person(mock);
     const watch = m.subscribe(() => {
-      if (m.getSnapshot().pairing?.phase === 'code') void reader.askCode(false).then((c) => m.submitCode(c));
+      if (m.getSnapshot().pairing?.phase === 'code') void reader.askCode(false, m.getSnapshot().pairing!.code!).then((c) => m.submitCode(c));
     });
     expect(await m.pair(device!)).toBe('1');
     watch();
@@ -567,6 +597,59 @@ describe('with a mock TV behind it', () => {
     await eventually(() => keys().length === 2);
     await mock.newCertificate();
     await eventually(() => status(m) === 'needsPairing', 6000);
+  });
+  it('Roku: added without a code; its setting is switched off and on again', async () => {
+    const mock = await rig.start('roku');
+    const m = build();
+    m.attach();
+    const device = (await m.findByIp('roku', TV_IP))!;
+    mock.q.limited = true;
+    expect(await m.pair(device)).toBeNull();
+    expect(m.getSnapshot().pairing).toMatchObject({ phase: 'failed', error: 'blocked' });
+    mock.q.limited = false;
+    expect(await m.pair(device)).toBe('1');
+    await reaches(m, 'connected');
+    expect(m.getSnapshot().canWake).toBe(true);
+    expect(await m.press('menu')).toBe(true);
+    mock.q.limited = true;
+    expect(await m.press('up')).toBe(false);
+    expect([status(m), m.getSnapshot().features]).toEqual(['blocked', null]);
+    // The guide stays: it does not go on asking by itself, and "Turn on TV" has no place here.
+    const asked = mock.tv.received as number;
+    m.wake();
+    await sleep(1500);
+    expect([mock.tv.received, status(m), m.getSnapshot().wake]).toEqual([asked, 'blocked', null]);
+    m.retry();
+    await eventually(() => mock.tv.received > asked);
+    await reaches(m, 'blocked');
+    mock.q.limited = false;
+    m.retry();
+    await reaches(m, 'connected');
+    await m.press('home');
+    expect(mock.tv.keys).toEqual(['Info', 'Home']);
+  });
+  it('Fire TV: four boxes, use, held arrow, other certificate', async () => {
+    const mock = await rig.start('firetv');
+    const m = build();
+    m.attach();
+    const pairing = m.pair({ id: 'f', brand: 'firetv', name: 'Fire TV', ip: TV_IP });
+    await eventually(() => m.getSnapshot().pairing?.phase === 'code');
+    expect(m.getSnapshot().pairing).toMatchObject({ code: { length: 4, digitsOnly: true }, wrongCode: false });
+    m.submitCode(mock.tv.code);
+    expect(await pairing).toBe('1');
+    await reaches(m, 'connected');
+    m.holdStart('down');
+    await sleep(1500);
+    m.holdEnd();
+    const moved = mock.tv.keys.length as number;
+    expect(moved).toBeGreaterThanOrEqual(4);
+    expect(moved).toBeLessThanOrEqual(7);
+    await sleep(500);
+    expect(mock.tv.keys.length - moved).toBeLessThanOrEqual(1);
+    expect([mock.tv.held, mock.tv.runaway]).toEqual([null, 0]);
+    await mock.newCertificate();
+    await m.press('home');
+    await reaches(m, 'needsPairing');
   });
   it('"Turn on TV" with a Samsung that starts 12 seconds after the call', async () => {
     const mock = await rig.start('samsung');

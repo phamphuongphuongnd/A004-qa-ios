@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { iosModules, report } from './lib.mjs';
-import { expected, plistChecks } from './plist-rules.mjs';
+import { expected, plistChecks, privacyChecks, shareChecks } from './plist-rules.mjs';
 
 const app = process.argv[2];
 const r = report('Built app');
@@ -20,13 +20,7 @@ else {
 
   const privacy = path.join(app, 'PrivacyInfo.xcprivacy');
   if (!existsSync(privacy)) r.fail('no PrivacyInfo.xcprivacy');
-  else {
-    const p = plist(privacy);
-    const have = (p.NSPrivacyAccessedAPITypes ?? []).map((t) => t.NSPrivacyAccessedAPIType);
-    const missing = want.privacyApis.filter((x) => !have.includes(x));
-    r.expect(p.NSPrivacyTracking === false && !(p.NSPrivacyCollectedDataTypes ?? []).length, 'privacy manifest: no tracking, nothing collected');
-    r.expect(!missing.length, 'privacy manifest: every API of app.json', missing.join(', '));
-  }
+  else for (const [good, text, detail] of privacyChecks(plist(privacy), want)) r.expect(good, text, detail);
 
   // Read by the app to hide DLNA on iPhone (docs/adr/0002).
   const embedded = readdirSync(app, { recursive: true }).map(String).find((f) => f.endsWith(`EXConstants.bundle${path.sep}app.config`));
@@ -44,5 +38,10 @@ else {
   const plugins = path.join(app, 'PlugIns');
   const ext = existsSync(plugins) ? readdirSync(plugins).filter((f) => f.endsWith('.appex')) : [];
   r.expect(ext.length === 1, '"Share to TVBeam" extension inside the app', ext.join(', ') || 'none');
+  for (const e of ext) {
+    const file = path.join(plugins, e, 'Info.plist');
+    for (const [good, text, detail] of shareChecks(plist(file), want, true)) r.expect(good, text, detail);
+    r.expect(existsSync(path.join(plugins, e, 'PrivacyInfo.xcprivacy')), `${e}: its own privacy manifest`);
+  }
 }
 if (r.failed) process.exitCode = 1;

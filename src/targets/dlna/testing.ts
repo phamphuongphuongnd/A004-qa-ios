@@ -28,7 +28,11 @@ export function createLab() {
   let inFlight = 0;
   const seen = { maxInFlight: 0, requests: 0 };
 
+  /** Runs before the TV gets a request: to let something happen between two of them. */
+  const hooks: { before?: (body: string) => Promise<void> } = {};
+
   const http: LanHttp = async ({ method, url, body, timeoutMs, signal }) => {
+    await hooks.before?.(body ?? '');
     seen.requests++;
     seen.maxInFlight = Math.max(seen.maxInFlight, ++inFlight);
     try {
@@ -65,6 +69,7 @@ export function createLab() {
   };
   return {
     http,
+    hooks,
     net,
     seen,
     down,

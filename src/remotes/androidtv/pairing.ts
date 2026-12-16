@@ -14,6 +14,7 @@ import { Session } from './session';
 export const PAIR_PORT = 6467;
 const STEP_LIMIT_MS = 10_000;
 const ENCODING = message([1, 3], [2, 6]); // hexadecimal, 6 symbols
+const CODE = { length: 6, digitsOnly: false };
 const INPUT_ROLE = 1;
 const OK = 200;
 const BAD_SECRET = 402;
@@ -67,7 +68,7 @@ async function oneRound(
 
     for (let wrong = wrongBefore; ; wrong = true) {
       // The TV shows the code now; it can also take it away (the user pressed Back on it).
-      const code = await abortable(Promise.race([ui.askCode(wrong), left]), signal).catch((e: unknown) => {
+      const code = await abortable(Promise.race([ui.askCode(wrong, CODE), left]), signal).catch((e: unknown) => {
         throw e instanceof RemoteError ? e : new RemoteError('cancelled');
       });
       const bytes = fromHex(code.replace(/\s/g, ''));

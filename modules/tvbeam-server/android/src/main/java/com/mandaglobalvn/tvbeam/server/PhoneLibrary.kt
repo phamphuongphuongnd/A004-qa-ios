@@ -6,6 +6,7 @@ import android.database.ContentObserver
 import android.database.Cursor
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.os.SystemClock
 import android.provider.MediaStore
 import java.io.File
@@ -40,7 +41,11 @@ internal class PhoneLibrary(private val context: Context) {
   @Synchronized fun index(kind: LibraryKind, fresh: Boolean): LibraryIndex {
     val known = loaded[kind]
     if (known != null && !(fresh && SystemClock.elapsedRealtime() - known.at > REFRESH_MS)) return known.index
-    val rows = context.contentResolver.query(kind.table, columns(kind), selection(kind), null, null)?.use { read(kind, it) }
+    val rows = try {
+      context.contentResolver.query(kind.table, columns(kind), selection(kind), null, null)?.use { read(kind, it) }
+    } catch (_: SecurityException) {
+      return LibraryIndex(emptyList()) // Android 7–9 without permission; not remembered, the user may allow it any moment
+    }
     return LibraryIndex(rows ?: emptyList()).also { loaded[kind] = Loaded(it, SystemClock.elapsedRealtime()) }
   }
 
@@ -71,14 +76,15 @@ internal class PhoneLibrary(private val context: Context) {
     while (c.moveToNext()) {
       val parent = text("_data")?.let { File(it).parentFile }
       val taken = number("datetaken")
+      val folderId = text("bucket_id") ?: parent?.path ?: ""
       rows += LibraryRow(
         id = number("_id"),
         name = text("_display_name") ?: continue,
         mime = text("mime_type"),
         size = number("_size"),
         date = if (taken > 0) taken else number("date_modified") * 1000,
-        folderId = text("bucket_id") ?: parent?.path ?: "",
-        folder = text("bucket_display_name") ?: parent?.name ?: "",
+        folderId = folderId,
+        folder = if (folderId in ROOT) "" else text("bucket_display_name") ?: parent?.name ?: "",
         durationMs = number("duration"),
         width = number("width").toInt(),
         height = number("height").toInt(),
@@ -115,5 +121,9 @@ internal class PhoneLibrary(private val context: Context) {
 
   private companion object {
     const val REFRESH_MS = 10_000L
+
+    /** Files outside every folder: Android 7–9 call that folder "0" (/storage/emulated/0), later ones give it no name. */
+    @Suppress("DEPRECATION")
+    val ROOT = Environment.getExternalStorageDirectory().path.let { setOf(it, it.lowercase().hashCode().toString()) }
   }
 }

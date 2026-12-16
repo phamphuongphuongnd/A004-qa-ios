@@ -1,6 +1,8 @@
 const appConfig = require('../../app.config.js');
 const { addAudio } = require('../withAudioShare');
 const { setNetworkPlist } = require('../withIosNetwork');
+const { TARGET } = require('../withIosShareName');
+const { getShareExtensionName } = require('expo-share-intent/plugin/build/ios/constants');
 const { releaseManifest } = require('../withReleaseOnlyPermissions');
 const { expo } = require('../../app.json');
 
@@ -30,15 +32,25 @@ describe('network configuration', () => {
     delete process.env.TVBEAM_IOS_MULTICAST;
   });
 
-  it('lists the Bonjour services Cast, Android TV and Samsung need, local HTTP only', () => {
+  it('lists the Bonjour services Cast, Android TV, Samsung and Fire TV need, local HTTP only', () => {
     const plist = setNetworkPlist({ NSBonjourServices: ['_expo._tcp'] });
-    expect(plist.NSBonjourServices).toEqual(expect.arrayContaining(['_googlecast._tcp', '_CC1AD845._googlecast._tcp', '_androidtvremote2._tcp', '_samsungmsf._tcp']));
+    expect(plist.NSBonjourServices).toEqual(expect.arrayContaining(['_googlecast._tcp', '_CC1AD845._googlecast._tcp', '_androidtvremote2._tcp', '_samsungmsf._tcp', '_amzn-wplay._tcp']));
     expect(plist.NSAppTransportSecurity).toEqual({ NSAllowsArbitraryLoads: false, NSAllowsLocalNetworking: true });
   });
 
   it('runs the audio filter after expo-share-intent wrote its own (mods run in reverse plugin order)', () => {
     const names = expo.plugins.map((p) => (Array.isArray(p) ? p[0] : p));
     expect(names.indexOf('./plugins/withAudioShare')).toBeLessThan(names.indexOf('expo-share-intent'));
+  });
+
+  it('keeps the iPhone share extension a target of its own: its name is not the app name, only the shown name is', () => {
+    const names = expo.plugins.map((p) => (Array.isArray(p) ? p[0] : p));
+    const share = expo.plugins.find((p) => p[0] === 'expo-share-intent')[1];
+    const target = getShareExtensionName(share);
+    expect(target).toBe(TARGET);
+    expect(target.toLowerCase()).not.toBe(expo.name.replace(/[^a-zA-Z0-9]/g, '').toLowerCase());
+    expect(names.indexOf('./plugins/withIosShareName')).toBeGreaterThanOrEqual(0);
+    expect(names.indexOf('./plugins/withIosShareName')).toBeLessThan(names.indexOf('expo-share-intent'));
   });
 
   it('adds audio to the share filters only', () => {

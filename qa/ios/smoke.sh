@@ -16,37 +16,16 @@ BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist
 NAME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
 SCHEME=$(python3 -c 'import json; print(json.load(open("app.json"))["expo"]["scheme"])')
 
-# Runs a command for at most <seconds>: simctl openurl and boot sometimes hang for ever.
-capped() {
-  local secs="$1"; shift
-  "$@" & local pid=$!
-  ( sleep "$secs"; kill -TERM "$pid" 2>/dev/null ) & local killer=$!
-  wait "$pid"; local code=$?
-  kill "$killer" 2>/dev/null; wait "$killer" 2>/dev/null
-  return "$code"
-}
-
-RUNTIME=$(xcrun simctl list runtimes -j | python3 -c "
-import json,sys
-r=[x for x in json.load(sys.stdin)['runtimes'] if x.get('platform')=='iOS' and x['isAvailable']]
-r.sort(key=lambda x:[int(n) for n in x['version'].split('.')])
-print(r[-1]['identifier'])")
-TYPE=$(DEVICE="${DEVICE:-iPhone 16}" xcrun simctl list devicetypes -j | DEVICE="${DEVICE:-iPhone 16}" python3 -c "
-import json,sys,os
-t=json.load(sys.stdin)['devicetypes']
-d=[x for x in t if x['name']==os.environ['DEVICE']] or [x for x in t if x['name'].startswith('iPhone')][-1:]
-print(d[0]['identifier'])")
-UDID=$(xcrun simctl create tvbeam-smoke "$TYPE" "$RUNTIME") || { fail "could not create a simulator ($TYPE, $RUNTIME)"; exit 1; }
-say "   ${TYPE##*.} · ${RUNTIME##*.}"
-trap 'xcrun simctl shutdown "$UDID" >/dev/null 2>&1; xcrun simctl delete "$UDID" >/dev/null 2>&1' EXIT
-
-# iOS asks "Open in “TVBeam”?" for links sent by simctl: say yes beforehand, there is nobody to tap.
-PREFS="$HOME/Library/Developer/CoreSimulator/Devices/$UDID/data/Library/Preferences"
-mkdir -p "$PREFS"
-/usr/libexec/PlistBuddy -c "Add :com.apple.CoreSimulator.CoreSimulatorBridge-->$SCHEME string $BUNDLE" "$PREFS/com.apple.launchservices.schemeapproval.plist" >/dev/null
-
-xcrun simctl boot "$UDID"
-capped 300 xcrun simctl bootstatus "$UDID" -b >/dev/null || { fail "the simulator did not start in 5 minutes"; exit 1; }
+. qa/ios/sim.sh
+UDID=""; SIM_WHAT="no simulator"; SIM_NOTE=""
+trap '[ -z "$UDID" ] || sim_delete' EXIT
+if sim_ready; then say "   $SIM_WHAT · $SIM_NOTE"
+else
+  say "   $SIM_WHAT"
+  xcrun simctl list devices > "$OUT/sim-devices.txt" 2>&1
+  cp "$SIM_DIR"/*.log "$OUT/" 2>/dev/null
+  fail "no simulator started: neither the one prepared early nor a new one (sim logs: early*.log, boot.log)"; exit 1
+fi
 touch "$OUT/.start"
 xcrun simctl install "$UDID" "$APP" || { fail "the app could not be installed"; exit 1; }
 PID=$(xcrun simctl launch "$UDID" "$BUNDLE" | sed -n 's/.*: \([0-9][0-9]*\)$/\1/p')

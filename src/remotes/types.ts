@@ -1,8 +1,8 @@
 /**
- * Remote devices (CONTEXT.md, product.md §3.11): three makers behind one contract; separate from Targets.
+ * Remote devices (CONTEXT.md, product.md §3.11): five makers behind one contract; separate from Targets.
  * Owner: coordinator — lanes implement it, ask before changing.
  */
-export type RemoteBrand = 'samsung' | 'lg' | 'androidtv';
+export type RemoteBrand = 'samsung' | 'lg' | 'androidtv' | 'roku' | 'firetv';
 
 export const REMOTE_KEYS = [
   'power', 'up', 'down', 'left', 'right', 'ok', 'back', 'home', 'menu',
@@ -60,8 +60,8 @@ export interface RemoteConnection {
 export interface PairingUi {
   /** Samsung / LG: "Look at your TV and choose Allow." */
   onPrompt(): void;
-  /** Android TV: resolves with the 6 characters typed, or rejects when the user leaves. `wrong` = ask again. */
-  askCode(wrong: boolean): Promise<string>;
+  /** Android TV (6 letters and digits), Fire TV (digits): resolves with the code typed, or rejects when the user leaves. `wrong` = ask again. */
+  askCode(wrong: boolean, code: { length: number; digitsOnly: boolean }): Promise<string>;
 }
 
 export type RemoteErrorCode = 'denied' | 'timeout' | 'unreachable' | 'blocked' | 'notPaired' | 'cancelled' | 'unknown';

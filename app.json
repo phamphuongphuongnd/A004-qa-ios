@@ -136,6 +136,7 @@
         }
       ],
       "./plugins/withAudioShare",
+      "./plugins/withIosShareName",
       [
         "expo-share-intent",
         {
@@ -144,7 +145,6 @@
             "NSExtensionActivationSupportsMovieWithMaxCount": 100,
             "NSExtensionActivationSupportsFileWithMaxCount": 100
           },
-          "iosShareExtensionName": "TVBeam",
           "androidIntentFilters": ["image/*", "video/*"],
           "androidMultiIntentFilters": ["image/*", "video/*"]
         }

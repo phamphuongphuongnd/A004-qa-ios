@@ -13,13 +13,16 @@ import {
 
 /**
  * `connecting` also covers the first moments after a drop; `unreachable` = "Can't reach …", while it keeps trying by
- * itself; `needsPairing` = only S-24 helps (forgotten by the TV, or its certificate changed).
+ * itself; `needsPairing` = only S-24 helps (forgotten by the TV, or its certificate changed); `blocked` = a setting of the
+ * TV keeps phones out (Roku: "Control by mobile apps"): the guide and "Try again", it does not go on trying by itself.
  */
-export type RemoteStatus = 'none' | 'connecting' | 'connected' | 'unreachable' | 'needsPairing';
+export type RemoteStatus = 'none' | 'connecting' | 'connected' | 'unreachable' | 'needsPairing' | 'blocked';
 export interface PairingState {
   device: RemoteDevice;
-  /** `allow` = "Look at your TV and choose Allow."; `code` = six boxes; `checking` = code sent; `failed` = see `error`. */
+  /** `allow` = "Look at your TV and choose Allow."; `code` = as many boxes as `code` says; `checking` = code sent; `failed` = see `error`. */
   phase: 'connecting' | 'allow' | 'code' | 'checking' | 'failed';
+  /** The boxes: 6 letters and digits (Android TV) or 4 digits (Fire TV). null until a code is asked for. */
+  code: { length: number; digitsOnly: boolean } | null;
   /** "That code didn't match. Try again." */
   wrongCode: boolean;
   /** For "Waiting… 24 s". */
@@ -136,7 +139,9 @@ export class RemoteManager {
   constructor(deps: ManagerDeps) {
     this.deps = deps;
     const id = deps.store.current();
-    const device = id ? deps.store.get(id) : null;
+    const saved = id ? deps.store.get(id) : null;
+    // A maker that was switched off (brands.ts): as if no TV was chosen.
+    const device = saved && this.provider(saved.brand) ? saved : null;
     this.snapshot = {
       current: id && device ? { id, device } : null,
       status: id && device ? 'connecting' : 'none',
@@ -237,7 +242,7 @@ export class RemoteManager {
   /** Another TV from the list at the top of S-23. */
   select(id: string): void {
     const device = this.deps.store.get(id);
-    if (!device) return;
+    if (!device || !this.provider(device.brand)) return;
     if (this.snapshot.current?.id === id && this.snapshot.status !== 'needsPairing') return;
     this.hangUp();
     this.secret = null;
@@ -317,6 +322,10 @@ export class RemoteManager {
           this.endWake();
           return this.set({ status: 'needsPairing' });
         }
+        if (code === 'blocked') {
+          this.endWake();
+          return this.set({ status: 'blocked' });
+        }
         this.set({ status: 'unreachable' });
       }
       await pause(this.snapshot.wake?.phase === 'waiting' ? WAKE_RETRY_MS : RETRY_MS[Math.min(tries, RETRY_MS.length - 1)]!, signal);
@@ -394,7 +403,8 @@ export class RemoteManager {
       const found = [...others, d].sort((a, b) => a.name.localeCompare(b.name, 'en') || a.ip.localeCompare(b.ip));
       this.set({ search: { ...this.snapshot.search, found } });
     };
-    await Promise.allSettled(this.deps.providers.map((p) => p.discover(add, end.signal)));
+    // `async`: a maker that fails at once must not stop the others.
+    await Promise.allSettled(this.deps.providers.map(async (p) => p.discover(add, end.signal)));
     clearTimeout(timer);
     if (this.searching !== end) return;
     this.searching = null;
@@ -428,17 +438,17 @@ export class RemoteManager {
     this.pairingEnd = end;
     const show = (more: Partial<PairingState>) => {
       if (this.pairingEnd !== end) return;
-      const before = this.snapshot.pairing ?? { device, phase: 'connecting' as const, wrongCode: false, endsAt: null, error: null };
+      const before = this.snapshot.pairing ?? { device, phase: 'connecting' as const, code: null, wrongCode: false, endsAt: null, error: null };
       this.set({ pairing: { ...before, ...more } });
     };
-    this.set({ pairing: { device, phase: 'connecting', wrongCode: false, endsAt: null, error: null } });
+    this.set({ pairing: { device, phase: 'connecting', code: null, wrongCode: false, endsAt: null, error: null } });
     try {
       const secret = await provider.pair(
         device,
         {
           onPrompt: () => show({ phase: 'allow', endsAt: Date.now() + ALLOW_LIMIT_MS }),
-          askCode: (wrong) => {
-            show({ phase: 'code', wrongCode: wrong });
+          askCode: (wrong, code) => {
+            show({ phase: 'code', code, wrongCode: wrong });
             return new Promise((resolve) => (this.giveCode = resolve));
           },
         },
@@ -465,7 +475,7 @@ export class RemoteManager {
       this.giveCode = null;
     }
   }
-  /** The six characters of S-24. */
+  /** The code of S-24. */
   submitCode(code: string): void {
     const give = this.giveCode;
     if (!give || !this.snapshot.pairing) return;
@@ -492,7 +502,11 @@ export class RemoteManager {
     try {
       await c.press(key);
       return true;
-    } catch {
+    } catch (e) {
+      if (codeOf(e) === 'blocked' && this.connection === c) {
+        this.hangUp();
+        this.set({ status: 'blocked' });
+      }
       // A lost link shows itself through `status`.
       return false;
     } finally {
@@ -556,7 +570,7 @@ export class RemoteManager {
   wake(): void {
     const { current, status, canWake, noWifi } = this.snapshot;
     if (!current || !canWake || noWifi || !this.screens || !this.active || !this.secret) return;
-    if (status === 'connected' || status === 'needsPairing' || this.snapshot.wake?.phase === 'waiting') return;
+    if (status === 'connected' || status === 'needsPairing' || status === 'blocked' || this.snapshot.wake?.phase === 'waiting') return;
     const macs = this.deps.macsOf(this.secret);
     // A fresh start: the attempt that runs may be in a long pause.
     this.hangUp();
