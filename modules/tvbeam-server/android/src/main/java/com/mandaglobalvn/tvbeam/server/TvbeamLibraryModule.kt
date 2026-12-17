@@ -68,6 +68,11 @@ class TvbeamLibraryModule : Module() {
       withContext(Dispatchers.IO) { uris.map { SharedFiles.describe(context, Uri.parse(it), uris.size <= 50) } }
     }
 
+    /** `yes` · `gone` · `unknown`, without opening the file (see SharedFiles.exists). */
+    AsyncFunction("exists") Coroutine { uri: String ->
+      withContext(Dispatchers.IO) { SharedFiles.exists(context, Uri.parse(uri)) }
+    }
+
     AsyncFunction("release") Coroutine { uri: String ->
       withContext(Dispatchers.IO) {
         try {

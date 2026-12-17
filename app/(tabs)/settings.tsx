@@ -1,5 +1,2 @@
-import { ScreenStub } from '@/ui/ScreenStub';
-
-export default function SettingsRoute() {
-  return <ScreenStub id="S-26" name="Settings" />;
-}
+/** S-26 Settings. */
+export { SettingsScreen as default } from '@/features/settings/SettingsScreen';

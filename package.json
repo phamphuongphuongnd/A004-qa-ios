@@ -8,10 +8,12 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "lint": "expo lint --no-cache",
-    "typecheck": "tsc --noEmit",
+    "routes": "expo customize tsconfig.json",
+    "typecheck": "npm run routes && tsc --noEmit",
     "test": "jest",
     "test:speed": "jest --runInBand --testPathIgnorePatterns /node_modules/ --testPathPatterns large.perf.test",
     "check": "npm run typecheck && npm run lint && npm test",
+    "bundle": "node scripts/bundle.mjs",
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
@@ -19,6 +21,7 @@
     "drizzle-orm": "^0.45.4",
     "expo": "~58.1.3",
     "expo-application": "~58.1.2",
+    "expo-asset": "~58.0.21",
     "expo-audio": "~58.0.12",
     "expo-build-properties": "~58.0.12",
     "expo-constants": "~58.0.16",

@@ -1,5 +1,2 @@
-import { ScreenStub } from '@/ui/ScreenStub';
-
-export default function ViewOnPhoneRoute() {
-  return <ScreenStub id="S-19" name="View on phone" />;
-}
+/** S-19 View on phone. */
+export { Viewer as default } from '@/features/library/Viewer';

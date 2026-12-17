@@ -62,6 +62,11 @@ export class SmbSource {
     await this.unmount(folderId);
   }
 
+  /** For the check of an edit where the password field was left alone. '' = there is none. Never show or log it. */
+  async savedPassword(folderId: string): Promise<string> {
+    return (await this.passwords.get(passwordKey(folderId))) ?? '';
+  }
+
   /** "Remove network folder". */
   async forget(folderId: string): Promise<void> {
     await this.passwords.remove(passwordKey(folderId));

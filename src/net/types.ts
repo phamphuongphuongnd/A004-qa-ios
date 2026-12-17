@@ -4,6 +4,11 @@ export interface WifiState {
   ip?: string;
   /** Changes when the phone joins another network (E-03); opaque, never shown. */
   networkId?: string;
+  /**
+   * true = a Wi-Fi without a password ("public Wi-Fi", S-10); false = it has one. Left out = not known, never guessed:
+   * iPhone (needs an entitlement of its own), Android before 12, a cable. Read without the location permission.
+   */
+  open?: boolean;
 }
 
 export interface SsdpAnswer {

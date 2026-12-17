@@ -1,5 +1,5 @@
 /** What screens use. The wiring (real providers, server, host) calls `initCast` with the CastDeps of ports.ts. */
-export { cast, initCast, useCast, useMusic, useNextItemIn, usePosition } from './useCast';
+export { cast, initCast, useCast, useMusic, usePhotoProgress, useNextItemIn, usePosition } from './useCast';
 export { systemClock } from './clock';
 export { createMusicPlayer } from './musicPlayer';
 // Not here: audioEngine.ts. It loads expo-audio, which Jest cannot, and then no test could draw a screen.

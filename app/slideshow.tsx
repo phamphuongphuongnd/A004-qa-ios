@@ -1,5 +1,6 @@
-import { ScreenStub } from '@/ui/ScreenStub';
+import { SlideshowSetup } from '@/features/player/slideshow/Setup';
 
-export default function SlideshowSetupRoute() {
-  return <ScreenStub id="S-15" name="Slideshow setup" />;
+/** S-15 Slideshow: a sheet over the photos (options in _layout.tsx). */
+export default function SlideshowRoute() {
+  return <SlideshowSetup />;
 }

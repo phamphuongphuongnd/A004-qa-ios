@@ -1,5 +1,2 @@
-import { ScreenStub } from '@/ui/ScreenStub';
-
-export default function PlaylistRoute() {
-  return <ScreenStub id="S-21" name="Playlist" />;
-}
+/** S-21 Playlist. */
+export { PlaylistScreen as default } from '@/features/saved/PlaylistScreen';

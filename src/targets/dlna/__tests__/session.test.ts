@@ -353,17 +353,41 @@ describe('who stopped it', () => {
 });
 
 describe('losing the TV', () => {
+  it('one question without an answer in time is not shown; two in a row are, and a refusal is at once', async () => {
+    const { session, lab, states } = await start();
+    await settle(session.load(request()));
+    await tick(5_000);
+    states.length = 0;
+    let late = 1;
+    lab.hooks.before = async (body) => {
+      if (!body.includes('GetTransportInfo') || late <= 0) return;
+      late--;
+      await new Promise((ok) => setTimeout(ok, 3_000));
+      throw new LanHttpError('timeout');
+    };
+    await tick(10_000);
+    expect(late).toBe(0);
+    expect(states.every((s) => s.connection === 'connected')).toBe(true);
+    expect(session.getState()).toMatchObject({ connection: 'connected', player: 'playing' });
+    late = 2;
+    await tick(12_000);
+    expect(states.map((s) => s.connection).filter((c, i, a) => c !== a[i - 1])).toEqual(['connected', 'reconnecting', 'connected']);
+    lab.hooks.before = undefined;
+    lab.down.set(HOST, 'refused');
+    await tick(1_500);
+    expect(session.getState().connection).toBe('reconnecting');
+  });
   it.each(['refused', 'timeout'] as const)('%s: reconnecting, then lost after 60 seconds', async (how) => {
     const { session, lab, states } = await start();
     await settle(session.load(request()));
     await tick(3000);
     const off = Date.now();
     lab.down.set(HOST, how);
-    await tick(4500);
+    await tick(how === 'timeout' ? 8_000 : 4_500);
     expect(session.getState().connection).toBe('reconnecting');
-    await tick(54_000);
+    await tick(how === 'timeout' ? 50_000 : 54_000);
     expect(session.getState().connection).toBe('reconnecting');
-    await tick(3000);
+    await tick(4_000);
     expect(session.getState()).toMatchObject({ connection: 'ended', endReason: 'lost' });
     expect(states[states.length - 1].at - off).toBeLessThan(63_000);
     const t = Date.now();

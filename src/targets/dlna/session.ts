@@ -15,7 +15,7 @@ import {
 } from '../types';
 import { AwakeClock } from './awakeClock';
 import { buildDidl } from './didl';
-import { isFault, isSilence, toTargetError } from './errors';
+import { isFault, isLate, isSilence, toTargetError } from './errors';
 import type { Renderer, RendererInfo, SeekUnit, TransportState } from './renderer';
 
 export interface SessionDeps {
@@ -208,7 +208,7 @@ export class DlnaSession implements TargetSession {
     } catch (e) {
       if (this.closed) throw new TargetError('unreachable', 'the session has ended');
       if (generation !== this.generation) return;
-      if (isSilence(e)) this.onSilence(this.clock.awake());
+      if (isSilence(e)) this.onSilence(this.clock.awake(), isLate(e));
       const error = toTargetError(e);
       this.fail(error.code);
       throw error;
@@ -491,7 +491,7 @@ export class DlnaSession implements TargetSession {
         if (p.pendingSeek && t.state === 'PLAYING' && !p.done && !this.closed) await this.seekWhenPossible(p);
       }
     } catch (e) {
-      if (isSilence(e)) this.onSilence(started);
+      if (isSilence(e)) this.onSilence(started, isLate(e));
       else if (isFault(e)) this.onAlive(); // it answers, even if only to complain
     }
   }
@@ -685,12 +685,19 @@ export class DlnaSession implements TargetSession {
 
   // ---------------------------------------------------------------- connection
 
-  private onSilence(since: number): void {
+  /**
+   * `late` = the answer did not come in time, which Wi-Fi does now and then: one such question alone is not shown, the
+   * next one follows at once. The time until `lost` counts from the first all the same.
+   */
+  private onSilence(since: number, late = false): void {
     if (this.closed) return;
-    if (this.silentSince === null) {
+    const first = this.silentSince === null;
+    if (first) {
       this.silentSince = since;
-      this.set({ connection: 'reconnecting' });
       this.armLostTimer();
+    }
+    if (this.state.connection !== 'reconnecting') {
+      if (!first || !late) this.set({ connection: 'reconnecting' });
       return;
     }
     // The address may be dead for good: ask the network where the TV is now.
@@ -725,6 +732,7 @@ export class DlnaSession implements TargetSession {
     if (this.silentSince === null || this.closed) return;
     this.silentSince = null;
     clearTimeout(this.lostTimer);
+    if (this.state.connection !== 'reconnecting') return;
     if (this.playing) this.playing.gap = this.playing.position.ms;
     this.set({ connection: 'connected' });
   }
@@ -771,7 +779,7 @@ export class DlnaSession implements TargetSession {
       });
       this.onAlive();
     } catch (e) {
-      if (isSilence(e)) this.onSilence(this.clock.awake());
+      if (isSilence(e)) this.onSilence(this.clock.awake(), isLate(e));
       throw toTargetError(e);
     }
   }

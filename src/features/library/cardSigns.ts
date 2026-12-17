@@ -1,5 +1,5 @@
 /** The small signs on a card: ♥, the bar of what was seen, "now playing", and "!" when a TV might not play the file. */
-import { useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 
 import { db, favoriteKeys, formatPlayed, getDevice, useLive } from '@/db';
 import { resumeProgress } from '@/db/repos/resume';
@@ -9,12 +9,25 @@ import type { FormatCheck, MediaItem, MediaProfile } from '@/media/types';
 import { currentEntry } from '@/queue/queue';
 import { checkForTv, useCast } from '@/state';
 
+import { tappedItem } from './actions';
+
+export interface CardSigns {
+  favorites: ReadonlySet<string>;
+  /** 0…1 of films left half-way. */
+  seen: ReadonlyMap<string, number>;
+  playing: string | null;
+  /** Tapped, and its format or the rest of its list is still being read. */
+  busy: string | null;
+}
 /** One call per screen, not per card. */
-export function useCardSigns() {
+export function useCardSigns(): CardSigns {
   const favorites = useLive(() => favoriteKeys(db), [], ['favorites']);
   const seen = useLive(() => resumeProgress(db), [], ['resume_positions']);
   const playing = useCast((s) => (['idle', 'finished', 'stopped'].includes(s.status) ? null : (currentEntry(s.queue)?.item.key ?? null)));
-  return { favorites, seen, playing };
+  const checking = useCast((s) => s.checking?.key ?? null);
+  const tapped = useSyncExternalStore(tappedItem.subscribe, tappedItem.get);
+  const busy = checking ?? tapped;
+  return useMemo(() => ({ favorites, seen, playing, busy }), [favorites, seen, playing, busy]);
 }
 
 /**

@@ -1,4 +1,4 @@
-import type { FormatCheck, MediaItem, MediaKind } from '@/media/types';
+import type { FormatCheck, MediaItem, MediaKind, MediaProfile } from '@/media/types';
 import type { Queue, Repeat } from '@/queue/queue';
 import type { TargetCapabilities, TargetDevice, TargetErrorCode } from '@/targets/types';
 
@@ -59,6 +59,10 @@ export interface CastSnapshot {
   /** "Sleep timer ended. Casting stopped." */
   notice: CastNotice | null;
   prompt: CastPrompt | null;
+  /** What the file holds (audio tracks, subtitles inside it): from the format check of the item on the TV. null = not read yet, or no item. */
+  profile: MediaProfile | null;
+  /** The last cast was cut because the app was ended in the middle of it, for the first time: "Casting stops when the screen is off?" (S-12, Android). Away with `batteryHintDone()`. */
+  batteryHint: boolean;
   /** The item whose format is being read before playing (spinner on its card). */
   checking: MediaItem | null;
   /** 0…1; undefined = the TV does not tell. */

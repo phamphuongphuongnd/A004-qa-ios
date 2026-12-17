@@ -32,5 +32,7 @@ export function toTargetError(e: unknown): TargetError {
 
 /** The TV did not answer at all, as opposed to answering "no". */
 export const isSilence = (e: unknown): boolean => e instanceof LanHttpError && e.kind !== 'aborted';
+/** It may still be there: the answer is only not in time. */
+export const isLate = (e: unknown): boolean => e instanceof LanHttpError && e.kind === 'timeout';
 export const isFault = (e: unknown, ...codes: number[]): boolean =>
   e instanceof UpnpError && (codes.length === 0 || codes.includes(e.code));

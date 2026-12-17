@@ -6,6 +6,7 @@ export interface NativeWifi {
   /** Network part of the address in bits, e.g. 24. */
   prefix?: number;
   networkId?: string;
+  open?: boolean;
 }
 
 type Events = {

@@ -41,7 +41,8 @@ export function TabBarView({ active, onPress, rail }: { active: TabRoute; onPres
         const on = route === active;
         return (
           <Pressable key={route} testID={`tab-${route}`} accessibilityRole="tab" accessibilityLabel={label()} accessibilityState={{ selected: on }} onPress={() => onPress(route)} style={({ pressed }) => [rail ? styles.railTab : styles.tab, { opacity: pressed ? 0.6 : 1 }]}>
-            <View style={[styles.pill, { backgroundColor: on ? c.accentSoft : c.none }]}>
+            {/* key: Android draws square corners when a background comes to a view that had none. */}
+            <View key={on ? 'on' : 'off'} style={[styles.pill, { backgroundColor: on ? c.accentSoft : c.none }]}>
               <Icon name={ICONS[route]} size={22} color={on ? 'accent' : 'ink2'} width={on ? 2 : 1.75} />
             </View>
             <Txt kind="micro" allowFontScaling={false} lines={1} color={on ? 'ink' : 'ink2'} style={{ fontSize, lineHeight: Math.round(fontSize * 1.34) }}>

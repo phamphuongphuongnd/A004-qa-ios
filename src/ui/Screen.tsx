@@ -115,7 +115,7 @@ export function SelectionBar({ onCast, actions }: { onCast: () => void; actions:
   const stacked = atLeastScale(fontScale, 1.15) || width < 360;
   return (
     <View style={[styles.selection, stacked ? styles.selectionStacked : styles.selectionRow, { borderTopColor: c.line }]}>
-      <Button icon="tv" label={t('actions.cast')} onPress={onCast} full={stacked} />
+      <Button icon="tv" label={t('actions.cast')} onPress={onCast} full={stacked} style={!stacked && styles.keep} />
       <View style={styles.selectionTools}>
         {actions.map((a) => (
           <ToolButton key={a.label} {...a} />
@@ -142,7 +142,7 @@ export function TopBar({ title, sub, right, onBack = goBack, icon = 'back', back
   return (
     <View style={styles.top}>
       <IconButton icon={icon} label={backLabel ?? t(icon === 'close' ? 'actions.close' : 'actions.back')} onPress={onBack} testID="back" />
-      <View style={styles.topTexts}>
+      <View style={[styles.topTexts, stacked && styles.topRoom]}>
         {title ? (
           <Txt kind="title" lines={stacked ? 2 : 1}>
             {title}
@@ -154,7 +154,7 @@ export function TopBar({ title, sub, right, onBack = goBack, icon = 'back', back
           </Txt>
         ) : null}
       </View>
-      {right}
+      {right ? <View style={styles.topRight}>{right}</View> : null}
     </View>
   );
 }
@@ -188,9 +188,13 @@ const styles = StyleSheet.create({
   selection: { borderTopWidth: 1, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 4 },
   selectionRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
   selectionStacked: { gap: 8 },
-  selectionTools: { flexDirection: 'row', flexGrow: 1, flexShrink: 1, alignItems: 'flex-start' },
-  top: { flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingLeft: 4, paddingRight: 8, paddingVertical: 4 },
+  keep: { flexShrink: 0 },
+  selectionTools: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 8, flexGrow: 1, flexShrink: 1, alignItems: 'flex-start' },
+  // With big text a wide `right` ("Select all") goes under the title rather than breaking it.
+  top: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', minHeight: 56, paddingLeft: 4, paddingRight: 8, paddingVertical: 4 },
   topTexts: { flex: 1, minWidth: 0 },
+  topRoom: { minWidth: 150 },
+  topRight: { flexDirection: 'row', alignItems: 'center', marginLeft: 'auto', flexShrink: 1 },
   tabHead: { paddingLeft: 20, paddingRight: 12, paddingVertical: 4 },
   tabLine: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: Math.max(HIT, 52) },
   tvLine: { flexDirection: 'row' },

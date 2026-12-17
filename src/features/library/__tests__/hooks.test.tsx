@@ -302,16 +302,16 @@ it('View on phone: the next one, ♡, why it cannot be shown', async () => {
   await l.load();
   await openItem(l, 'p1');
   const h = await hook(usePreview);
-  expect(h.now()).toMatchObject({ item: { key: 'p1' }, tvName: null, trouble: null });
+  expect(h.now()).toMatchObject({ item: { key: 'p1' }, tvName: null });
   await act(async () => h.now().show(2));
   expect(h.now().item?.key).toBe('p2');
   for (const [opens, why] of [['yes', 'format'], ['gone', 'E-08'], ['unreachable', 'E-07']]) {
     mockPhone.opens = opens!;
     await act(() => h.now().failed(h.now().item!));
-    expect(h.now().trouble).toBe(why);
+    expect(h.now().troubleOf(h.now().item!)).toBe(why);
   }
   await act(async () => h.now().show(3));
-  expect(h.now().trouble).toBeNull();
+  expect(h.now().troubleOf(h.now().item!)).toBeNull();
   await act(async () => h.now().cast());
   expect(castSpy).toHaveBeenCalledWith(h.now().items, { startIndex: 3 });
   await set({ phase: 'connected', tv });

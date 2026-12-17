@@ -1,0 +1,516 @@
+{
+ "npm": [
+  {
+   "name": "@shopify/flash-list",
+   "license": "MIT"
+  },
+  {
+   "name": "drizzle-orm",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "expo",
+   "license": "MIT"
+  },
+  {
+   "name": "expo-application",
+   "license": "MIT"
+  },
+  {
+   "name": "expo-asset",
+   "license": "MIT"
+  },
+  {
+   "name": "expo-audio",
+   "license": "MIT"
+  },
+  {
+   "name": "expo-build-properties",
+   "license": "MIT"
+  },
+  {
+   "name": "expo-constants",
+   "license": "MIT"
+  },
+  {
+   "name": "expo-crypto",
+   "license": "MIT"
+  },
+  {
+   "name": "expo-dev-client",
+   "license": "MIT"
+  },
+  {
+   "name": "expo-document-picker",
+   "license": "MIT"
+  },
+  {
+   "name": "expo-file-system",
+   "license": "MIT"
+  },
+  {
+   "name": "expo-font",
+   "license": "MIT"
+  },
+  {
+   "name": "expo-haptics",
+   "license": "MIT"
+  },
+  {
+   "name": "expo-image",
+   "license": "MIT"
+  },
+  {
+   "name": "expo-image-manipulator",
+   "license": "MIT"
+  },
+  {
+   "name": "expo-intent-launcher",
+   "license": "MIT"
+  },
+  {
+   "name": "expo-keep-awake",
+   "license": "MIT"
+  },
+  {
+   "name": "expo-linking",
+   "license": "MIT"
+  },
+  {
+   "name": "expo-media-library",
+   "license": "MIT"
+  },
+  {
+   "name": "expo-navigation-bar",
+   "license": "MIT"
+  },
+  {
+   "name": "expo-router",
+   "license": "MIT"
+  },
+  {
+   "name": "expo-secure-store",
+   "license": "MIT"
+  },
+  {
+   "name": "expo-share-intent",
+   "license": "MIT"
+  },
+  {
+   "name": "expo-splash-screen",
+   "license": "MIT"
+  },
+  {
+   "name": "expo-sqlite",
+   "license": "MIT"
+  },
+  {
+   "name": "expo-status-bar",
+   "license": "MIT"
+  },
+  {
+   "name": "expo-system-ui",
+   "license": "MIT"
+  },
+  {
+   "name": "expo-video",
+   "license": "MIT"
+  },
+  {
+   "name": "fast-xml-parser",
+   "license": "MIT"
+  },
+  {
+   "name": "i18next",
+   "license": "MIT"
+  },
+  {
+   "name": "lucide-react-native",
+   "license": "ISC"
+  },
+  {
+   "name": "qrcode-generator",
+   "license": "MIT"
+  },
+  {
+   "name": "react",
+   "license": "MIT"
+  },
+  {
+   "name": "react-dom",
+   "license": "MIT"
+  },
+  {
+   "name": "react-i18next",
+   "license": "MIT"
+  },
+  {
+   "name": "react-native",
+   "license": "MIT"
+  },
+  {
+   "name": "react-native-gesture-handler",
+   "license": "MIT"
+  },
+  {
+   "name": "react-native-google-cast",
+   "license": "MIT"
+  },
+  {
+   "name": "react-native-safe-area-context",
+   "license": "MIT"
+  },
+  {
+   "name": "react-native-screens",
+   "license": "MIT"
+  },
+  {
+   "name": "react-native-svg",
+   "license": "MIT"
+  },
+  {
+   "name": "react-native-worklets",
+   "license": "MIT"
+  }
+ ],
+ "native": [
+  {
+   "name": "androidx.activity",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.annotation",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.appcompat",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.arch.core",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.asynclayoutinflater:asynclayoutinflater",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.biometric:biometric",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.cardview:cardview",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.collection",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.concurrent:concurrent-futures",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.constraintlayout",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.coordinatorlayout:coordinatorlayout",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.core",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.cursoradapter:cursoradapter",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.customview",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.documentfile:documentfile",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.drawerlayout:drawerlayout",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.dynamicanimation:dynamicanimation",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.exifinterface:exifinterface",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.fragment",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.graphics",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.interpolator:interpolator",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.legacy",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.lifecycle",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.loader:loader",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.localbroadcastmanager:localbroadcastmanager",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.media:media",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.media3",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.mediarouter:mediarouter",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.palette:palette",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.print:print",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.profileinstaller:profileinstaller",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.recyclerview:recyclerview",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.resourceinspection:resourceinspection-annotation",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.savedstate",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.slidingpanelayout:slidingpanelayout",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.startup:startup-runtime",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.swiperefreshlayout:swiperefreshlayout",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.tracing",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.transition",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.vectordrawable",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.versionedparcelable:versionedparcelable",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.viewpager:viewpager",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "androidx.viewpager2:viewpager2",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "com.android.installreferrer:installreferrer",
+   "license": "Android Software Development Kit License"
+  },
+  {
+   "name": "com.caverock:androidsvg-aar",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "com.facebook.fresco",
+   "license": "MIT"
+  },
+  {
+   "name": "com.facebook.infer.annotation:infer-annotation",
+   "license": "MIT"
+  },
+  {
+   "name": "com.facebook.soloader",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "com.github.bumptech.glide",
+   "license": "BSD-2-Clause, Apache-2.0"
+  },
+  {
+   "name": "com.github.penfeizhou.android.animation",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "com.google.android.datatransport",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "com.google.android.gms",
+   "license": "Android Software Development Kit License"
+  },
+  {
+   "name": "com.google.android.material:material",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "com.google.code.findbugs:jsr305",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "com.google.errorprone:error_prone_annotations",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "com.google.firebase",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "com.google.guava",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "com.google.j2objc:j2objc-annotations",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "com.hierynomus",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "com.parse.bolts:bolts-tasks",
+   "license": "BSD-3-Clause"
+  },
+  {
+   "name": "com.squareup.okhttp3",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "com.squareup.okio:okio",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "com.squareup.zstd",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "commons-codec:commons-codec",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "commons-io:commons-io",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "google-cast-sdk",
+   "license": "Google Cast SDK Additional Developer Terms of Service"
+  },
+  {
+   "name": "javax.inject:javax.inject",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "jp.wasabeef:glide-transformations",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "net.engio:mbassador",
+   "license": "MIT"
+  },
+  {
+   "name": "org.aomedia.avif.android:avif",
+   "license": "BSD-2-Clause"
+  },
+  {
+   "name": "org.bouncycastle:bcprov-jdk18on",
+   "license": "Bouncy Castle Licence"
+  },
+  {
+   "name": "org.brotli:dec",
+   "license": "MIT"
+  },
+  {
+   "name": "org.checkerframework:checker-qual",
+   "license": "MIT"
+  },
+  {
+   "name": "org.jetbrains:annotations",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "org.jetbrains.kotlin",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "org.jetbrains.kotlinx",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "org.jspecify:jspecify",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "org.slf4j:slf4j-api",
+   "license": "MIT"
+  },
+  {
+   "name": "PromisesObjC",
+   "license": "Apache-2.0"
+  },
+  {
+   "name": "SDWebImage",
+   "license": "MIT"
+  },
+  {
+   "name": "SDWebImageAVIFCoder",
+   "license": "MIT"
+  },
+  {
+   "name": "SDWebImageSVGCoder",
+   "license": "MIT"
+  },
+  {
+   "name": "SDWebImageWebPCoder",
+   "license": "MIT"
+  }
+ ],
+ "fonts": [
+  {
+   "name": "Figtree",
+   "license": "SIL Open Font License 1.1"
+  }
+ ]
+}

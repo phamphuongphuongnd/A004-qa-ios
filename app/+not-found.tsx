@@ -1,16 +1,15 @@
 import { useTranslation } from 'react-i18next';
-import { Button, Text, View } from 'react-native';
 
 import { router } from '@/services/router';
+import { Button, Empty, Screen } from '@/ui';
 
 export default function NotFound() {
   const { t } = useTranslation();
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }}>
-      <Text accessibilityRole="header" style={{ fontSize: 20 }}>
-        {t('notFound.title')}
-      </Text>
-      <Button title={t('notFound.action')} onPress={() => router.dismissTo('/')} />
-    </View>
+    <Screen>
+      <Empty icon="search" title={t('notFound.title')}>
+        <Button full label={t('notFound.action')} onPress={() => router.dismissTo('/')} />
+      </Empty>
+    </Screen>
   );
 }

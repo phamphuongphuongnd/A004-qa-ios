@@ -1,5 +1,2 @@
-import { ScreenStub } from '@/ui/ScreenStub';
-
-export default function WebBrowserRoute() {
-  return <ScreenStub id="S-11" name="Web browser" />;
-}
+// S-11 Web browser
+export { BrowserScreen as default } from '@/features/tv/BrowserScreen';

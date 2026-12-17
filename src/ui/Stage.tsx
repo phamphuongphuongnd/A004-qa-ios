@@ -1,5 +1,6 @@
 /** The dark screens: S-12 and S-16 with the photo blurred behind them, S-19 plain black. Everything inside uses the dark colours. */
 import { Image } from 'expo-image';
+import { useIsFocused } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useId, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -9,8 +10,31 @@ import { AppearanceProvider } from './appearance';
 import { useSystemBarsStyle } from './systemBars';
 import { useColors } from './theme';
 
-/** `uri` = the small picture of what is on the TV. `plain`: black, nothing behind (S-19). */
-export function Stage({ uri, plain, children }: { uri?: string; plain?: boolean; children: ReactNode }) {
+interface StageProps {
+  /** The small picture of what is on the TV. */
+  uri?: string;
+  /** Black, nothing behind (S-19). */
+  plain?: boolean;
+  children: ReactNode;
+}
+export function Stage(props: StageProps) {
+  // Another page over this one (the queue) has the app's own bars again.
+  const front = useIsFocused();
+  return (
+    <>
+      {front ? <LightBars /> : null}
+      <StageView {...props} />
+    </>
+  );
+}
+/** White icons in the bars while a dark screen is in front. */
+function LightBars() {
+  useSystemBarsStyle(true);
+  return <StatusBar style="light" />;
+}
+
+/** Without the bars: qa gallery. */
+export function StageView({ uri, plain, children }: StageProps) {
   return (
     <AppearanceProvider preference="dark">
       <Dark uri={uri} plain={plain}>
@@ -20,12 +44,10 @@ export function Stage({ uri, plain, children }: { uri?: string; plain?: boolean;
   );
 }
 
-function Dark({ uri, plain, children }: { uri?: string; plain?: boolean; children: ReactNode }) {
+function Dark({ uri, plain, children }: StageProps) {
   const c = useColors();
-  useSystemBarsStyle(true);
   return (
     <View style={[styles.fill, { backgroundColor: plain ? c.black : c.bg }]}>
-      <StatusBar style="light" />
       {uri && !plain ? (
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.clip]}>
           <Image source={{ uri }} blurRadius={24} contentFit="cover" accessible={false} transition={300} style={styles.photo} />

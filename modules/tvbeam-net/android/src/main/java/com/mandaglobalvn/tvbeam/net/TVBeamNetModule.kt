@@ -120,6 +120,7 @@ class TVBeamNetModule : Module() {
       put("ip", link.ip)
       put("prefix", link.prefix)
       link.id?.let { put("networkId", it) } // left out, not null: JS compares with undefined
+      link.open?.let { put("open", it) }
     }
 
   /**

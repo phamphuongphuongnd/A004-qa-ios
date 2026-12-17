@@ -8,12 +8,13 @@ function fakeNative() {
   const listeners = new Map<string, Set<Listener>>();
   const jobs = new Map<number, { resolve(): void; reject(e: unknown): void }>();
   const calls: unknown[][] = [];
+  let wifi: Record<string, unknown> = { connected: true, ip: '192.168.1.20', prefix: 24, networkId: 'a' };
   const job = (...call: unknown[]) => {
     calls.push(call);
     return new Promise<void>((resolve, reject) => jobs.set(call[1] as number, { resolve, reject }));
   };
   const native = {
-    wifi: () => ({ connected: true, ip: '192.168.1.20', prefix: 24, networkId: 'a' }),
+    wifi: () => wifi,
     localNetworkAllowed: async () => true,
     addListener(name: string, fn: Listener) {
       if (!listeners.has(name)) listeners.set(name, new Set());
@@ -33,6 +34,7 @@ function fakeNative() {
     httpAbort: native.httpAbort,
     calls,
     jobs,
+    setWifi: (w: Record<string, unknown>) => void (wifi = w),
     emit: (name: string, e: unknown) => listeners.get(name)?.forEach((fn) => fn(e as never)),
     count: (name: string) => listeners.get(name)?.size ?? 0,
   };
@@ -41,6 +43,18 @@ function fakeNative() {
 const answer = (loc: string) => `HTTP/1.1 200 OK\r\nLOCATION: ${loc}\r\n\r\n`;
 
 describe('LanNetwork', () => {
+  it('passes on whether the Wi-Fi has a password, and leaves it out when the phone does not know', async () => {
+    const f = fakeNative();
+    const net = createLanNetwork(f.native, true);
+    expect(await net.wifi()).toEqual({ connected: true, ip: '192.168.1.20', prefix: 24, networkId: 'a' });
+    expect((await net.wifi()).open).toBeUndefined();
+    f.setWifi({ connected: true, ip: '192.168.1.20', prefix: 24, networkId: 'a', open: true });
+    expect((await net.wifi()).open).toBe(true);
+    const seen: (boolean | undefined)[] = [];
+    net.onWifiChange((w) => seen.push(w.open));
+    f.emit('onWifiChange', { connected: true, ip: '192.168.1.20', networkId: 'a', open: false });
+    expect(seen).toEqual([false]);
+  });
   it('searches until aborted, ignores other searches, then lets go of everything', async () => {
     const f = fakeNative();
     const stop = new AbortController();

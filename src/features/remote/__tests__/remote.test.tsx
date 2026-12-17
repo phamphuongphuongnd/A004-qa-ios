@@ -1,10 +1,10 @@
 /** S-23 without a look: what is shown when, which buttons, what the TV hears. */
 import type { GestureResponderEvent } from 'react-native';
 
-import { db, getDevice, listDevices, rememberDevice, setSettings } from '@/db';
+import { db, getDevice, getSettings, listDevices, rememberDevice, setSettings } from '@/db';
 import type { RemoteBrand, RemoteDevice, RemoteFeatures, RemoteKey } from '@/remotes';
 
-import { forgetPowerNote, useRemoteKey, useTouchpad } from '../keys';
+import { useRemoteKey, useTouchpad } from '../keys';
 import { forgetRemote, forgetTv, useYourRemotes } from '../list';
 import { useRemoteTab } from '../screen';
 import { appColour, appLetter, useChannelNumber, useTvApps, useTypeOnTv } from '../sheets';
@@ -39,8 +39,7 @@ const pairWith = async (d: RemoteDevice) => {
 beforeEach(async () => {
   for (const d of listDevices(db)) await fake.remotes().forget(d.id).then(() => forgetTv(d.id, true));
   fake.restart();
-  setSettings(db, { vibrateOnTap: true });
-  forgetPowerNote();
+  setSettings(db, { vibrateOnTap: true, powerNoteShown: false });
   jest.clearAllMocks();
 });
 
@@ -169,12 +168,13 @@ describe('keys', () => {
     await on.end();
   });
 
-  it('Power: the note about turning on, the first time only', async () => {
+  it('Power: the note about turning on, the first time only, also after the app was closed', async () => {
     const key = await inKey('power');
     await pairWith(SAMSUNG);
     await key.tell(() => (key.now.onPressIn(), key.now.onPressOut()));
     await key.tell(() => (key.now.onPressIn(), key.now.onPressOut()));
     expect(heard()).toEqual(['power', 'power']);
+    expect(getSettings(db).powerNoteShown).toBe(true);
     expect(mockToast.mock.calls).toEqual([['Turning on may not work if your TV switches off Wi-Fi.']]);
     await key.end();
   });

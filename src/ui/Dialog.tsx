@@ -86,6 +86,9 @@ export function Dialog({ visible, ...card }: DialogProps & { visible: boolean })
   );
 }
 
+/** Longest name of a playlist or a TV. */
+export const NAME_MAX = 60;
+
 export interface NameDialogProps {
   visible: boolean;
   /** "New playlist", "Rename this TV". */
@@ -94,6 +97,10 @@ export interface NameDialogProps {
   initial?: string;
   /** The words under the field when the name will not do, or null. */
   check: (name: string) => string | null;
+  /** Longest name; the field stops there. Default `NAME_MAX`, so a name that is too long never has to be reported. */
+  maxLength?: number;
+  /** Grey words in the empty field. */
+  placeholder?: string;
   /** The name without spaces around it. */
   onConfirm: (name: string) => void;
   onCancel: () => void;
@@ -106,7 +113,11 @@ export function NameDialog({ visible, ...rest }: NameDialogProps) {
     </Window>
   );
 }
-export function NameCard({ title, confirmLabel, initial = '', check, onConfirm, onCancel, focus = true }: Omit<NameDialogProps, 'visible'> & { focus?: boolean }) {
+/** "New playlist", "Save as playlist": a NameDialog with the hint "Movie night" (product.md §5.0). The check is yours. */
+export function PlaylistNameDialog(props: NameDialogProps) {
+  return <NameDialog placeholder={t('saved:name.hint')} {...props} />;
+}
+export function NameCard({ title, confirmLabel, initial = '', check, maxLength = NAME_MAX, placeholder, onConfirm, onCancel, focus = true }: Omit<NameDialogProps, 'visible'> & { focus?: boolean }) {
   const [name, setName] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const done = () => {
@@ -126,6 +137,8 @@ export function NameCard({ title, confirmLabel, initial = '', check, onConfirm, 
         }}
         error={error}
         autoFocus={focus}
+        maxLength={maxLength}
+        placeholder={placeholder}
         returnKeyType="done"
         submitBehavior="submit"
         onSubmitEditing={done}

@@ -1,7 +1,7 @@
-/** "Saved TVs" (S-26) without a look, and the name box "Rename this TV" that S-23 and S-10 use too. */
+/** "Saved TVs" (S-26) without a look. */
 import { useState } from 'react';
 
-import { db, deviceName, listDevices, renameDevice, useLive, type DeviceRow } from '@/db';
+import { db, deviceName, listDevices, useLive, type DeviceRow } from '@/db';
 import { forgetTv } from '@/features/remote/list';
 import { t } from '@/i18n';
 import { remotesReady } from '@/startup/wiring';
@@ -55,26 +55,3 @@ export function useSavedTvs() {
   };
 }
 export const forgetText = (hasRemote: boolean): string => [t('forgetTv.body'), hasRemote && t('forgetTv.remote')].filter(Boolean).join(' ');
-
-/** "Rename this TV": starts with the name it has. Put it inside the dialog, so that it starts anew each time. */
-export function useRenameTv({ id, name }: { id: string; name: string }) {
-  const [value, setValue] = useState(name);
-  const [error, setError] = useState<string | null>(null);
-  return {
-    value,
-    error,
-    change: (text: string) => {
-      setValue(text);
-      setError(null);
-    },
-    /** true = saved, close; false = the error is under the field. */
-    save: (): boolean => {
-      if (!value.trim()) {
-        setError(t('renameTv.error'));
-        return false;
-      }
-      renameDevice(db, id, value);
-      return true;
-    },
-  };
-}

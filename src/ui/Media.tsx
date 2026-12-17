@@ -10,8 +10,8 @@ import { t } from '@/i18n';
 import type { MediaItem, MediaKind } from '@/media/types';
 
 import { formatClock, subtitleOf } from './format';
-import { Icon, type IconName } from './Icon';
-import { MoreButton, Row } from './Rows';
+import { Icon, Spinner, type IconName } from './Icon';
+import { MoreButton, Row, type RowProps } from './Rows';
 import { spokenItem, type MediaFlags } from './say';
 import { useColors } from './theme';
 import { RADIUS } from './tokens';
@@ -29,18 +29,30 @@ function Watched({ part }: { part: number }) {
   );
 }
 
+/** The app reads the file before it casts it (`snapshot.checking`): a spinner over the picture. */
+function Busy({ small }: { small?: boolean }) {
+  const c = useColors();
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: c.photoShade }]}>
+      <Spinner size={small ? 20 : 28} color="onPhoto" />
+    </View>
+  );
+}
+
 interface ThumbProps {
   item: Pick<MediaItem, 'key' | 'kind' | 'thumbUri'>;
+  busy?: boolean;
   size?: number;
   width?: number;
   progress?: number;
 }
 /** Small picture of an item, or the icon of its kind. 48 square in lists, 72 × 48 for films on the network, 56 in sheets. */
-export const Thumb = memo(function Thumb({ item, size = 48, width = size, progress }: ThumbProps) {
+export const Thumb = memo(function Thumb({ item, size = 48, width = size, progress, busy }: ThumbProps) {
   return (
     <View style={[styles.center, styles.clip, { width, height: size, borderRadius: RADIUS.thumb, backgroundColor: useColors().surface2 }]}>
       {item.thumbUri ? <Image source={{ uri: item.thumbUri }} recyclingKey={item.key} contentFit="cover" accessible={false} style={styles.fill} /> : <Icon name={kindIcon(item.kind)} size={Math.min(28, size / 2)} color="ink2" />}
       {progress ? <Watched part={progress} /> : null}
+      {busy ? <Busy small /> : null}
     </View>
   );
 });
@@ -55,12 +67,14 @@ export interface TileProps extends MediaFlags {
   selected?: boolean;
   /** 0…1 of a film that was left half-way. */
   progress?: number;
+  /** Being read before it is cast: spinner over the picture. */
+  busy?: boolean;
   /** 12 in the search results (S-06), 0 in grids. */
   radius?: number;
 }
 
 /** One picture of a grid (S-02, S-03, S-06, S-20). */
-export const MediaTile = memo(function MediaTile({ item, width, onPress, onLongPress, selected, favorite, warn, playing, progress, radius = 0 }: TileProps) {
+export const MediaTile = memo(function MediaTile({ item, width, onPress, onLongPress, selected, favorite, warn, playing, progress, busy, radius = 0 }: TileProps) {
   const c = useColors();
   const choosing = selected !== undefined;
   return (
@@ -96,11 +110,12 @@ export const MediaTile = memo(function MediaTile({ item, width, onPress, onLongP
         </View>
       ) : null}
       {item.kind === 'video' && item.durationMs ? (
-        <Txt kind="micro" nums color="onPhoto" maxFontSizeMultiplier={1.5} style={styles.length}>
+        <Txt kind="micro" nums color={item.thumbUri ? 'onPhoto' : 'ink'} maxFontSizeMultiplier={1.5} style={[styles.length, item.thumbUri ? styles.onPhoto : null]}>
           {formatClock(item.durationMs)}
         </Txt>
       ) : null}
       {progress ? <Watched part={progress} /> : null}
+      {busy ? <Busy /> : null}
     </Pressable>
   );
 });
@@ -117,13 +132,18 @@ export interface MediaRowProps extends MediaFlags {
   progress?: number;
   /** 72 × 48 picture (S-08). */
   wide?: boolean;
+  /** Being read before it is cast. */
+  busy?: boolean;
+  /** S-06: the name with the found words bold (`boldParts`). */
+  titleParts?: RowProps['titleParts'];
 }
 /** Song, film or photo in a list (S-04, S-06, S-08, S-13, S-20, S-21). */
-export const MediaRow = memo(function MediaRow({ item, sub, onPress, onLongPress, onMore, favorite, warn, playing, dim, progress, wide }: MediaRowProps) {
+export const MediaRow = memo(function MediaRow({ item, sub, onPress, onLongPress, onMore, favorite, warn, playing, dim, progress, wide, busy, titleParts }: MediaRowProps) {
   return (
     <Row
-      lead={<Thumb item={item} width={wide ? 72 : 48} progress={progress} />}
+      lead={<Thumb item={item} width={wide ? 72 : 48} progress={progress} busy={busy} />}
       title={item.name}
+      titleParts={titleParts}
       sub={sub ?? (item.locked ? t('item.protectedTrack') : subtitleOf(item))}
       active={playing}
       dim={dim || item.locked}
@@ -213,11 +233,12 @@ const styles = StyleSheet.create({
   tick: { borderWidth: 2, boxShadow: '0 0 0 1px rgba(0,0,0,0.2)' },
   warn: { position: 'absolute', left: 6, top: 6, width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', boxShadow: '0 1px 3px rgba(0,0,0,0.25)' },
   heart: { position: 'absolute', left: 6, bottom: 6 },
-  length: { position: 'absolute', right: 6, bottom: 5, textShadowColor: 'rgba(0,0,0,0.8)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 },
+  length: { position: 'absolute', right: 6, bottom: 5 },
+  onPhoto: { textShadowColor: 'rgba(0,0,0,0.8)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 },
   watched: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 3 },
   watchedPart: { height: 3 },
   cover: { overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
   cardTexts: { paddingHorizontal: 2, paddingTop: 8 },
-  newCard: { borderWidth: 2, borderStyle: 'dashed', borderRadius: RADIUS.card, gap: 8, padding: 8 },
+  newCard: { alignSelf: 'flex-start', borderWidth: 2, borderStyle: 'dashed', borderRadius: RADIUS.card, gap: 8, padding: 8 },
   newDisc: { width: 44, height: 44, borderRadius: 22 },
 });

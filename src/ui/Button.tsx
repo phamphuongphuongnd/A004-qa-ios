@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon, Spinner, type IconName } from './Icon';
 import { useColors } from './theme';
 import { showToast } from './toasts';
-import { HIT, type ColorName } from './tokens';
-import { Label } from './Txt';
+import { HIT, typeOf, type ColorName } from './tokens';
+import { Label, slackPad } from './Txt';
 
 export interface Blocked {
   disabled?: boolean;
@@ -16,7 +16,8 @@ export interface Blocked {
 function pressProps({ disabled, why }: Blocked, onPress: (() => void) | undefined, state?: object) {
   return {
     accessibilityRole: 'button' as const,
-    disabled: disabled && !why,
+    // `undefined`, not false: a `disabled` prop that is not null replaces `accessibilityState.disabled`.
+    disabled: (disabled && !why) || undefined,
     onPress: disabled ? () => void (why && showToast(why)) : onPress,
     accessibilityState: { disabled: !!disabled, ...state },
     accessibilityHint: disabled ? why : undefined,
@@ -64,6 +65,9 @@ export function Button({ label, onPress, kind = 'primary', size = 'md', icon, bu
   const c = useColors();
   const { bg, fg } = LOOK[kind];
   const { icon: iconSize, ...box } = SIZES[size];
+  const words = size === 'sm' ? 'label' : 'button';
+  // `Label` keeps empty room beside the words: the icon moves into it, 8 from the first letter.
+  const beside = { marginRight: 8 - slackPad(label, typeOf(words).fontSize, useWindowDimensions().fontScale) / 2 };
   return (
     <Pressable
       testID={testID}
@@ -72,8 +76,8 @@ export function Button({ label, onPress, kind = 'primary', size = 'md', icon, bu
       style={({ pressed }) => [styles.hit, full && styles.full, { opacity: blocked.disabled ? 0.45 : pressed ? 0.75 : 1 }, style]}
     >
       <View style={[styles.pill, box, bg === 'none' && size !== 'md' && styles.tight, { backgroundColor: c[bg] }]}>
-        {busy ? <Spinner size={iconSize} color={fg} /> : icon ? <Icon name={icon} size={iconSize} color={fg} width={2} /> : null}
-        <Label kind={size === 'sm' ? 'label' : 'button'} color={fg}>
+        {busy || icon ? <View style={beside}>{busy ? <Spinner size={iconSize} color={fg} /> : icon ? <Icon name={icon} size={iconSize} color={fg} width={2} /> : null}</View> : null}
+        <Label kind={words} color={fg}>
           {label}
         </Label>
       </View>
@@ -117,6 +121,9 @@ export function IconButton({ icon, label, onPress, size = 24, box = HIT, color, 
   );
 }
 
+/** Wide enough for "Touchpad" at this text size: with big text two stand beside each other, not four with broken words. */
+const toolWidth = (fontScale: number) => (fontScale > 1.15 ? Math.min(140, Math.round(66 * fontScale)) : 72);
+
 export interface ToolButtonProps extends Blocked {
   icon: IconName;
   label: string;
@@ -130,15 +137,17 @@ export interface ToolButtonProps extends Blocked {
 /** Icon over a word, in a row of equals: "Queue · Subtitles · Sleep timer" (S-12, S-16, S-23). Put them in a `<ToolRow>`. */
 export function ToolButton({ icon, label, onPress, on, plate, disabled, why, testID }: ToolButtonProps) {
   const c = useColors();
+  const { fontScale } = useWindowDimensions();
   const color: ColorName = on ? 'accent' : 'ink';
   return (
     <Pressable
       testID={testID}
       accessibilityLabel={label}
       {...pressProps({ disabled, why }, onPress, on === undefined ? undefined : { selected: on })}
-      style={({ pressed }) => [styles.tool, { opacity: disabled ? 0.4 : pressed ? 0.6 : 1 }]}
+      style={({ pressed }) => [styles.tool, { flexBasis: toolWidth(fontScale), opacity: disabled ? 0.4 : pressed ? 0.6 : 1 }]}
     >
-      <View style={[styles.center, plate ? styles.plate : styles.toolIcon, { backgroundColor: on ? c.accentSoft : plate ? c.surface2 : c.none }]}>
+      {/* key: see TabBar.tsx */}
+      <View key={on ? 'on' : 'off'} style={[styles.center, plate ? styles.plate : styles.toolIcon, { backgroundColor: on ? c.accentSoft : plate ? c.surface2 : c.none }]}>
         <Icon name={icon} size={22} color={color} />
       </View>
       <Label kind="micro" color={color}>
@@ -156,12 +165,12 @@ export function ToolRow({ children, style }: { children: ReactNode; style?: Styl
 const styles = StyleSheet.create({
   hit: { minHeight: HIT, minWidth: HIT, justifyContent: 'center', flexShrink: 1 },
   full: { alignSelf: 'stretch' },
-  pill: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 6 },
+  pill: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 6 },
   tight: { paddingHorizontal: 6 },
   center: { alignItems: 'center', justifyContent: 'center' },
   dot: { position: 'absolute', bottom: 6, width: 4, height: 4, borderRadius: 2 },
   tools: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-around', rowGap: 8 },
-  tool: { flexGrow: 1, flexBasis: 72, minWidth: HIT, minHeight: 60, alignItems: 'center', gap: 5 },
+  tool: { flexGrow: 1, flexShrink: 1, minWidth: HIT, minHeight: 60, alignItems: 'center', gap: 5 },
   toolIcon: { width: 52, height: 36, borderRadius: 18 },
   plate: { width: 48, height: 40, borderRadius: 14 },
 });

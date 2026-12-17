@@ -19,6 +19,8 @@ export function useSelection(loader: ListLoader, total: number) {
     return true;
   });
   return {
+    /** Another object whenever something is chosen: for `extraData`. */
+    state: chosen,
     /** Draw the circles, "3 selected" and the actions. */
     active: !!chosen,
     count,
@@ -28,11 +30,14 @@ export function useSelection(loader: ListLoader, total: number) {
     toggle: (item: MediaItem) => setHeld((h) => ({ loader, chosen: toggle(h.loader === loader ? h.chosen : null, item, total) })),
     selectAll: () => set(chooseAll()),
     clear: () => set(null),
-    /** The chosen items, then leaves the mode: `await finish((items, total) => castMany(items, total))`. */
+    /** The chosen items; stays in the mode ("Add to playlist" asks which one first). */
+    peek: async (then: (items: MediaItem[], total: number) => void) => {
+      if (chosen) then(chosenItems(chosen, (chosen.all ? await loader.all() : loader.get()).items), count);
+    },
+    /** The chosen items, then leaves the mode: `finish((items, total) => castMany(items, total))`. */
     finish: async (then: (items: MediaItem[], total: number) => void) => {
       if (!chosen) return;
-      const { items } = chosen.all ? await loader.all() : loader.get();
-      then(chosenItems(chosen, items), count);
+      then(chosenItems(chosen, (chosen.all ? await loader.all() : loader.get()).items), count);
       set(null);
     },
   };

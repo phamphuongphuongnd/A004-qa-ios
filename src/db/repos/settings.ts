@@ -20,10 +20,20 @@ export interface AppSettings {
   subtitleBackground: 'none' | 'dim' | 'black';
   /** Remote shown first in the Remote tab. */
   currentRemoteId: string | null;
+  /** "Turning on may not work…" was said at the first Power of the remote (S-23). */
+  powerNoteShown: boolean;
   notificationsAsked: boolean;
   publicWifiNoted: boolean;
   /** Casting was cut while the screen was off: show the battery hint once. */
   batteryHintShown: boolean;
+  /** The chip S-02 opened last. */
+  librarySource: 'photos' | 'videos' | 'music' | 'network';
+  /** S-06, newest first, as typed. The list cuts to 5 and drops doubles itself. */
+  recentSearches: string[];
+  /** iPhone: the reason for the "local network" question was shown (product.md §6). */
+  localNetworkAsked: boolean;
+  /** Something was on the TV when the app was last seen. Only castController reads and writes it: `snapshot.batteryHint`. */
+  castWasOn: boolean;
   queue: { index: number; positionMs: number; repeat: 'off' | 'all' | 'one'; shuffle: boolean };
 }
 
@@ -41,9 +51,14 @@ export const DEFAULT_SETTINGS: AppSettings = {
   subtitleSize: 'medium',
   subtitleBackground: 'dim',
   currentRemoteId: null,
+  powerNoteShown: false,
   notificationsAsked: false,
   publicWifiNoted: false,
   batteryHintShown: false,
+  librarySource: 'photos',
+  recentSearches: [],
+  localNetworkAsked: false,
+  castWasOn: false,
   queue: { index: 0, positionMs: 0, repeat: 'off', shuffle: false },
 };
 export type SettingKey = keyof AppSettings;

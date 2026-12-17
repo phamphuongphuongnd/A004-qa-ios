@@ -45,7 +45,8 @@
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#006A6B"
+        "monochromeImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#1F6B4F"
       },
       "predictiveBackGestureEnabled": false,
       "allowBackup": false,
@@ -89,8 +90,8 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 128,
           "resizeMode": "contain",
-          "backgroundColor": "#FFFFFF",
-          "dark": { "image": "./assets/splash-icon.png", "backgroundColor": "#0E1313" }
+          "backgroundColor": "#FBF8F3",
+          "dark": { "image": "./assets/splash-icon.png", "backgroundColor": "#141210" }
         }
       ],
       [

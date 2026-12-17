@@ -1,12 +1,12 @@
 import { Children, Fragment, type ReactNode } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { t } from '@/i18n';
 
 import { IconButton } from './Button';
 import { Icon, type IconName } from './Icon';
 import { stackRows } from './layout';
-import { useColors } from './theme';
+import { family, useColors } from './theme';
 import { HIT, RADIUS, SHADOW } from './tokens';
 import { Label, Txt } from './Txt';
 
@@ -81,6 +81,8 @@ export interface RowProps {
   /** `<Thumb>`, `<IconWell>`, `<Cover>`. */
   lead?: ReactNode;
   title: string;
+  /** S-06: the same words in pieces, the found ones bold (`boldParts`). The screen reader says `title`. */
+  titleParts?: readonly { text: string; hit: boolean }[];
   /** The line under it. A node for `<Status>`; then give `a11yExtra` its words. */
   sub?: ReactNode;
   /** Beside the row's own tap area, so the screen reader reaches each alone: `<MoreButton>`, `<Beta>`, a small button. */
@@ -103,7 +105,7 @@ export interface RowProps {
 }
 
 /** The list row of the app. One line each at normal text size, two from 130 % so big text is not cut to one word. */
-export function Row({ lead, title, sub, right, chevron, onPress, onLongPress, active, dim, action, a11yExtra, minHeight = 64, style, testID }: RowProps) {
+export function Row({ lead, title, titleParts, sub, right, chevron, onPress, onLongPress, active, dim, action, a11yExtra, minHeight = 64, style, testID }: RowProps) {
   const lines = useStacked() ? 2 : 1;
   const words = typeof sub === 'string';
   const spoken = [title, words && sub, a11yExtra].filter(Boolean).join(', ');
@@ -113,8 +115,18 @@ export function Row({ lead, title, sub, right, chevron, onPress, onLongPress, ac
       <View style={styles.texts}>
         <View style={styles.titleLine}>
           {active ? <Icon name="wave" size={16} color="accent" width={2} /> : null}
-          <Txt weight={600} lines={lines} color={active || action ? 'accent' : dim ? 'ink3' : 'ink'} style={styles.shrink}>
-            {title}
+          <Txt weight={titleParts ? 500 : 600} lines={lines} color={active || action ? 'accent' : dim ? 'ink3' : 'ink'} style={styles.shrink}>
+            {titleParts
+              ? titleParts.map((p, i) =>
+                  p.hit ? (
+                    <Text key={i} style={{ fontFamily: family(700) }}>
+                      {p.text}
+                    </Text>
+                  ) : (
+                    p.text
+                  ),
+                )
+              : title}
           </Txt>
         </View>
         {words && sub ? (
@@ -252,7 +264,7 @@ export function OptionRow({ label, sub, icon, selected, mark = 'check', danger, 
     >
       {icon ? <Icon name={icon} size={22} color={danger ? 'error' : 'ink2'} /> : null}
       {choice && mark !== 'check' ? (
-        <View style={[styles.mark, mark === 'box' && styles.box, { borderColor: selected ? c.primary : c.control, backgroundColor: selected && mark === 'box' ? c.primary : c.none }]}>
+        <View key={selected ? 'on' : 'off'} style={[styles.mark, mark === 'box' && styles.box, { borderColor: selected ? c.primary : c.control, backgroundColor: selected && mark === 'box' ? c.primary : c.none }]}>
           {!selected ? null : mark === 'box' ? <Icon name="check" size={14} color="onPrimary" width={3} /> : <View style={[styles.radioDot, { backgroundColor: c.primary }]} />}
         </View>
       ) : null}
@@ -286,7 +298,7 @@ export function StepperRow({ title, value, lessLabel, moreLabel, onLess, onMore 
   );
   return (
     <View style={styles.stepper}>
-      <Txt style={styles.stepTitle}>{title}</Txt>
+      <Txt style={[styles.stepTitle, useStacked() && styles.stepAlone]}>{title}</Txt>
       {side('minus', lessLabel, onLess)}
       <Txt weight={600} nums center accessibilityLiveRegion="polite" style={styles.stepValue}>
         {value}
@@ -321,6 +333,7 @@ const styles = StyleSheet.create({
   radioDot: { width: 12, height: 12, borderRadius: 6 },
   stepper: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'flex-end', columnGap: 4, paddingLeft: 24, paddingRight: 12 },
   stepTitle: { flexGrow: 1, paddingTop: 9 },
+  stepAlone: { width: '100%', paddingBottom: 4 },
   step: { minWidth: 56, minHeight: HIT, alignItems: 'center', gap: 2 },
   stepValue: { minWidth: 64, paddingTop: 9 },
   stepDisc: { width: 40, height: 40, borderRadius: 20 },

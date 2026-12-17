@@ -44,6 +44,22 @@ export function usePosition(everyMs = 500): { positionMs: number; durationMs: nu
   return { positionMs: c.positionNow(), durationMs: p.durationMs };
 }
 
+/** S-16: how far the photo on the TV is, 0…1. Stands still while paused. null = nothing to show. Use it in the bar only. */
+export function usePhotoProgress(): number | null {
+  'use no memo';
+  const c = cast();
+  useCast((s) => `${s.status}${s.queue.index}`);
+  const now = c.photoNow();
+  const [, again] = useReducer((n: number) => n + 1, 0);
+  const running = !!now?.running;
+  useEffect(() => {
+    if (!running) return;
+    const h = setInterval(again, 250);
+    return () => clearInterval(h);
+  }, [running]);
+  return now ? now.part : null;
+}
+
 /** "Next item in 3 s" after an item that did not play: 3, 2, 1, or null. Use it in that line only. */
 export function useNextItemIn(): number | null {
   'use no memo';

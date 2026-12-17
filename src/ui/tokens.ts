@@ -68,7 +68,7 @@ const DARK_SET: typeof LIGHT_SET = {
   online: '#4CC38A',
   offline: '#8F8678',
   grab: '#6B6458',
-  track: '#4A453D',
+  track: 'rgba(255,255,255,0.24)',
   glass: 'rgba(255,255,255,0.1)',
   scrim: 'rgba(0,0,0,0.6)',
 };

@@ -1,5 +1,2 @@
-import { ScreenStub } from '@/ui/ScreenStub';
-
-export default function RemoteRoute() {
-  return <ScreenStub id="S-23" name="Remote" />;
-}
+/** S-23 Remote. */
+export { RemoteScreen as default } from '@/features/remote/RemoteScreen';

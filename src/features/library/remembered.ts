@@ -1,12 +1,11 @@
-/** What S-02 and S-06 remember. In memory until src/db has the two settings (`librarySource`, `recentSearches`; asked L3 16/12). */
-export type LibrarySource = 'photos' | 'videos' | 'music' | 'network';
+/** What S-02 and S-06 remember between two starts (src/db settings). */
+import { db, getSetting, setSettings, type AppSettings } from '@/db';
 
-let source: LibrarySource = 'photos';
-let searches: readonly string[] = [];
+export type LibrarySource = AppSettings['librarySource'];
 
 export const remembered = {
-  source: () => source,
-  setSource: (s: LibrarySource) => void (source = s),
-  searches: () => searches,
-  setSearches: (s: readonly string[]) => void (searches = s),
+  source: (): LibrarySource => getSetting(db, 'librarySource'),
+  setSource: (librarySource: LibrarySource) => setSettings(db, { librarySource }),
+  searches: (): readonly string[] => getSetting(db, 'recentSearches'),
+  setSearches: (s: readonly string[]) => setSettings(db, { recentSearches: [...s] }),
 };

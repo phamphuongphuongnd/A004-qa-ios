@@ -43,6 +43,19 @@ export function sort(source: 'files' | 'shared', entries: NativeEntry[]): Opened
 /** Gives the right to read back to the system, when an item left every list. Android keeps at most 512 of them. */
 export const forgetFile = (item: MediaItem) => nativeLibrary().release(item.uri);
 
+/**
+ * "Is it still there?" for a list, WITHOUT opening it: an iPhone photo in iCloud or a Google Drive file would be downloaded
+ * by `itemStillOpens`. `unknown` = cannot be told this way (a network source, a library that is only partly shared): draw
+ * the item like any other, the tap says it (E-08).
+ */
+export async function itemStillKnown(item: MediaItem): Promise<'yes' | 'gone' | 'unknown'> {
+  try {
+    return await nativeLibrary().exists(item.uri);
+  } catch {
+    return 'unknown';
+  }
+}
+
 /** For "File not found" (E-08), every source: opens the file and closes it again. */
 export async function itemStillOpens(item: MediaItem): Promise<'yes' | 'gone' | 'unreachable'> {
   try {

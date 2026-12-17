@@ -19,7 +19,9 @@ const LOOK: Record<CastPhase, { bg: ColorName; fg: ColorName }> = {
 /** The four states from plain values (qa gallery). In the app: `<TvButton>`. */
 export function TvButtonView({ phase, name, onPress }: { phase: CastPhase; name: string | null; onPress: () => void }) {
   const c = useColors();
-  const { width } = useLayoutInfo();
+  const { width, fontScale } = useLayoutInfo();
+  // "Connecting…" is never cut, at any text size; a long name is.
+  const maxWidth = Math.min(width * 0.7, (width < 360 ? 136 : 168) * Math.max(1, fontScale));
   const { bg, fg } = LOOK[phase];
   const { word, spoken, waiting } = tvButtonText(phase, name);
   return (
@@ -29,7 +31,7 @@ export function TvButtonView({ phase, name, onPress }: { phase: CastPhase; name:
       accessibilityLabel={spoken}
       accessibilityState={{ busy: waiting }}
       onPress={onPress}
-      style={({ pressed }) => [styles.hit, { maxWidth: width < 360 ? 136 : 168, opacity: pressed ? 0.7 : 1 }]}
+      style={({ pressed }) => [styles.hit, { maxWidth, opacity: pressed ? 0.7 : 1 }]}
     >
       <View style={[styles.pill, { backgroundColor: c[bg] }]}>
         {waiting ? <Spinner size={16} color={fg} /> : <Icon name="tv" size={18} color={fg} width={phase === 'connected' ? 2 : 1.75} />}

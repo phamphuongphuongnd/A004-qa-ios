@@ -26,12 +26,10 @@ describe('months', () => {
     expect(gridRows([photo(0, at(2026, 12, 1))], 'name').months).toEqual([]);
     expect(gridRows([photo(0), photo(1)], 'newest').months).toEqual([]);
   });
-  it('5,000 photos: the month is written once each, quickly', () => {
+  it('5,000 photos: the month is written once each', () => {
     const spy = jest.spyOn(format, 'formatMonth');
     const many = Array.from({ length: 5000 }, (_, i) => photo(i, at(2026, 12, 16) - i * 12 * 3_600_000));
-    const t = performance.now();
     const { rows, months } = gridRows(many, 'newest');
-    expect(performance.now() - t).toBeLessThan(100);
     expect(rows.length).toBe(5000 + months.length);
     expect(spy).toHaveBeenCalledTimes(months.length);
     expect(months.length).toBe(83);

@@ -6,16 +6,25 @@ import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useWindowDimensions } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ensureMigrated } from '@/db';
 import { RouterBridge } from '@/services/router';
 import { AppAppearance } from '@/startup/AppAppearance';
-import { PlainMessage } from '@/startup/PlainMessage';
+import { CastPrompts } from '@/features/player/resume/CastPrompts';
+import { TvPicker } from '@/features/tv/TvPicker';
+import { Trouble } from '@/startup/Trouble';
+import { useFirstRun } from '@/startup/firstRun';
+import { startShares } from '@/startup/shares';
 import { afterFirstFrame, startApp } from '@/startup/wiring';
 import { clearCrash, installCrashHandler, useCrashed } from '@/ui/crash';
 import { useCastNotices } from '@/ui/player';
+import { sheetRouteOptions } from '@/ui/sheetOptions';
+import { VolumeOverlay } from '@/ui/Slider';
+import { useColors } from '@/ui/theme';
+import { ToastHost } from '@/ui/Toast';
 import { useToastTimer } from '@/ui/toasts';
 
 void SplashScreen.preventAutoHideAsync();
@@ -28,11 +37,11 @@ export const unstable_settings = { anchor: '(tabs)' };
 export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
   const { t } = useTranslation();
   useEffect(() => void SplashScreen.hideAsync(), []);
-  return <PlainMessage title={t('crash.title')} body={t('crash.body')} onRetry={() => void retry()} />;
+  return <Trouble title={t('crash.title')} body={t('crash.body')} onRetry={() => void retry()} />;
 }
 
 /** Root stack: tabs at the bottom, every other screen pushed above them. Screens read SQLite synchronously, so the
- * migrations finish before the first one renders. The look (theme, fonts, toast) comes with the new mockup. */
+ * migrations finish before the first one renders. */
 export default function RootLayout() {
   const { t } = useTranslation();
   const [dbState, setDbState] = useState<'opening' | 'ready' | 'failed'>('opening');
@@ -55,13 +64,16 @@ export default function RootLayout() {
     if (dbState === 'ready') afterFirstFrame();
   }, [dbState]);
 
+  // S-05: a file another app shares opens the sheet from wherever the app is.
+  useEffect(() => (dbState === 'ready' ? startShares() : undefined), [dbState]);
+
   if (dbState === 'opening') return null;
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         {dbState === 'failed' ? (
           // The disk is full, the file is damaged: nothing else can work.
-          <PlainMessage
+          <Trouble
             title={t('dbError.title')}
             body={t('dbError.body')}
             onRetry={() => {
@@ -70,11 +82,11 @@ export default function RootLayout() {
             }}
           />
         ) : crashed ? (
-          <PlainMessage title={t('crash.title')} body={t('crash.body')} onRetry={clearCrash} />
+          <Trouble title={t('crash.title')} body={t('crash.body')} onRetry={clearCrash} />
         ) : (
           <AppAppearance>
             <RouterBridge />
-            <Stack screenOptions={{ headerShown: false }} />
+            <Screens />
             <Messages />
           </AppAppearance>
         )}
@@ -83,9 +95,30 @@ export default function RootLayout() {
   );
 }
 
-/** What the app says by itself. The design draws `useToast()` here, after the screens, and the S-10 sheet beside it. */
+/** The window behind the screens has the theme's colour: no white flash when one slides in. */
+function Screens() {
+  const c = useColors();
+  const { fontScale } = useWindowDimensions();
+  useFirstRun();
+  return (
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="share" options={sheetRouteOptions(fontScale)} />
+      <Stack.Screen name="slideshow" options={sheetRouteOptions(fontScale, true)} />
+    </Stack>
+  );
+}
+
+/** Over every screen: the S-10 sheet (it opens by `openTvPicker()`), the questions S-18 and S-29, the floating volume bar and the toast. */
 function Messages() {
   useToastTimer();
   useCastNotices();
-  return null;
+  return (
+    <>
+      <TvPicker />
+      <CastPrompts />
+      <VolumeOverlay />
+      <ToastHost />
+    </>
+  );
 }

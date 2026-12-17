@@ -6,7 +6,7 @@ import { AndroidHaptics, ImpactFeedbackStyle, impactAsync, performAndroidHaptics
 import { useEffect, useRef } from 'react';
 import type { AccessibilityActionEvent, GestureResponderEvent, PressableProps, ViewProps } from 'react-native';
 
-import { db, getSetting } from '@/db';
+import { db, getSetting, setSettings } from '@/db';
 import { t } from '@/i18n';
 import { remotes, touchpad, TOUCHPAD_IDLE, type Finger, type RemoteKey } from '@/remotes';
 import { IS_ANDROID } from '@/ui/platform';
@@ -18,10 +18,6 @@ export function buzz(): void {
   void (IS_ANDROID ? performAndroidHapticsAsync(AndroidHaptics.Virtual_Key) : impactAsync(ImpactFeedbackStyle.Light)).catch(() => undefined);
 }
 
-let powerNoteShown = false;
-/** Jest only. */
-export const forgetPowerNote = () => void (powerNoteShown = false);
-
 /** false = the TV is not there yet: a dimmed button says why instead of doing nothing. */
 function ready(key: RemoteKey): boolean {
   const { status } = remotes().getSnapshot();
@@ -30,8 +26,8 @@ function ready(key: RemoteKey): boolean {
     return false;
   }
   buzz();
-  if (key === 'power' && !powerNoteShown) {
-    powerNoteShown = true;
+  if (key === 'power' && !getSetting(db, 'powerNoteShown')) {
+    setSettings(db, { powerNoteShown: true });
     showToast(t('remote:s23.powerNote'));
   }
   return true;

@@ -1,5 +1,2 @@
-import { ScreenStub } from '@/ui/ScreenStub';
-
-export default function SearchRoute() {
-  return <ScreenStub id="S-06" name="Search" />;
-}
+/** S-06 Search. */
+export { SearchScreen as default } from '@/features/library/SearchScreen';

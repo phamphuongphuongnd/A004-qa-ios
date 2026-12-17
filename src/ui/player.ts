@@ -166,9 +166,10 @@ export function useVolumeBar(knob?: number) {
   const muted = useCast((s) => s.muted);
   const own = useCast((s) => !!s.tv && !s.tv.capabilities.volume);
   const value = muted ? 0 : (volume ?? 0);
-  const why = t('player:s12.ownVolume');
+  const noTv = useCast((s) => !s.tv);
+  const why = t(noTv ? 'player:s12.notConnected' : 'player:s12.ownVolume');
   const set = (v: number) => cast().setVolume(v);
-  const locked = own || volume === undefined;
+  const locked = noTv || own || volume === undefined;
   const slider = useSlider({ value, label: t('player:s12.volume'), valueText: `${Math.round(value * 100)} %`, locked, why, knob, onCommit: set, onDrag: (v) => v !== null && set(v) });
   return { ...slider, locked, own, why, muted, muteLabel: t(muted ? 'player:s12.unmute' : 'player:s12.mute'), toggleMute: () => cast().setMuted(!muted) };
 }

@@ -74,7 +74,8 @@ export function Segmented<T extends string>({ items, value, onChange, label, ful
           const on = it.value === value;
           return (
             <Pressable key={it.value} accessibilityRole="radio" accessibilityLabel={it.label} accessibilityState={{ checked: on }} onPress={() => onChange(it.value)} style={({ pressed }) => [styles.segHit, { opacity: pressed ? 0.7 : 1 }]}>
-              <View style={[styles.segPart, on && { backgroundColor: c.segment, boxShadow: '0 1px 3px rgba(40,30,20,0.14)' }]}>
+              {/* key: see TabBar.tsx */}
+              <View key={on ? 'on' : 'off'} style={[styles.segPart, on && { backgroundColor: c.segment, boxShadow: '0 1px 3px rgba(40,30,20,0.14)' }]}>
                 <Label kind="caption" weight={600} color={on ? 'ink' : 'ink2'}>
                   {it.label}
                 </Label>

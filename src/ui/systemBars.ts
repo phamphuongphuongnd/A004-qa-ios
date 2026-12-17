@@ -1,5 +1,5 @@
 import { requireOptionalNativeModule } from 'expo';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 
 /**
@@ -9,17 +9,30 @@ import { AppState, Platform } from 'react-native';
  */
 const native = requireOptionalNativeModule<{ setBarsLight(light: boolean): Promise<void> }>('MetalfindSystemBars');
 
+/** Who wants what, the newest last: when a dark screen goes away, the one under it gets its icons back. */
+const wanted: { dark: boolean }[] = [];
+function apply() {
+  const now = wanted.at(-1);
+  if (now && Platform.OS === 'android') void native?.setBarsLight(!now.dark).catch((e: unknown) => console.warn('[system-bars]', e));
+}
+
 export function useSystemBarsStyle(dark: boolean) {
+  const [mine] = useState(() => ({ dark }));
   useEffect(() => {
-    if (Platform.OS !== 'android' || !native) return;
-    const apply = () => void native.setBarsLight(!dark).catch((e: unknown) => console.warn('[system-bars]', e));
-    apply();
+    wanted.push(mine);
     // A recreated activity, or coming back from another app, can reset it.
-    const again = setTimeout(apply, 300);
     const sub = AppState.addEventListener('change', (s) => s === 'active' && apply());
     return () => {
-      clearTimeout(again);
       sub.remove();
+      wanted.splice(wanted.indexOf(mine), 1);
+      apply();
     };
-  }, [dark]);
+  }, [mine]);
+  useEffect(() => {
+    const entry = wanted.find((w) => w === mine);
+    if (entry) entry.dark = dark;
+    apply();
+    const again = setTimeout(apply, 300);
+    return () => clearTimeout(again);
+  }, [mine, dark]);
 }

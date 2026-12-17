@@ -1,5 +1,2 @@
-import { ScreenStub } from '@/ui/ScreenStub';
-
-export default function AddTvToRemoteRoute() {
-  return <ScreenStub id="S-24" name="Add TV to remote" />;
-}
+/** S-24 Add TV and pair it. */
+export { AddTvScreen as default } from '@/features/remote/AddTvScreen';

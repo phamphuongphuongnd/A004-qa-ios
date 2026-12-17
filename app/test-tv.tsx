@@ -1,5 +1,2 @@
-import { ScreenStub } from '@/ui/ScreenStub';
-
-export default function TestMyTvRoute() {
-  return <ScreenStub id="S-22" name="Test my TV" />;
-}
+// S-22 Test my TV
+export { TestScreen as default } from '@/features/tv/TestScreen';

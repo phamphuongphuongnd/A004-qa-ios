@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Parcelable
 import android.provider.OpenableColumns
 import androidx.core.content.IntentCompat
+import java.io.FileNotFoundException
 
 /** "Share to TVBeam" and files picked in the system's picker: what the links point at. Nothing is copied. */
 internal object SharedFiles {
@@ -50,6 +51,25 @@ internal object SharedFiles {
     true
   } catch (_: SecurityException) {
     false
+  }
+
+  /**
+   * Does the owner of this file still know it? Asks the provider for a name and nothing else, so a Google Drive file is
+   * not downloaded just to look (`ByteSources.open` would). `unknown` = cannot be told cheaply, or the provider did not
+   * answer: it is drawn like any other file.
+   */
+  fun exists(context: Context, uri: Uri): String {
+    if (uri.scheme != ContentResolver.SCHEME_CONTENT) return "unknown"
+    return try {
+      val cursor = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null) ?: return "unknown"
+      cursor.use { if (it.moveToFirst()) "yes" else "gone" }
+    } catch (_: SecurityException) {
+      "gone" // the right to read it was taken back (E-08)
+    } catch (_: FileNotFoundException) {
+      "gone"
+    } catch (_: Exception) {
+      "unknown"
+    }
   }
 
   fun describe(context: Context, uri: Uri, details: Boolean): Map<String, Any?> {

@@ -1,5 +1,2 @@
-import { ScreenStub } from '@/ui/ScreenStub';
-
-export default function NetworkFolderRoute() {
-  return <ScreenStub id="S-08" name="Network folder" />;
-}
+/** S-08 Folder of a media server or a network folder. */
+export { Folder as default } from '@/features/network/Folder';

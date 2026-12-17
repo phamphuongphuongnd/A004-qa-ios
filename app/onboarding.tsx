@@ -1,5 +1,2 @@
-import { ScreenStub } from '@/ui/ScreenStub';
-
-export default function OnboardingRoute() {
-  return <ScreenStub id="S-01" name="Onboarding" />;
-}
+/** S-01 Onboarding. */
+export { Onboarding as default } from '@/features/library/Onboarding';

@@ -1,5 +1,2 @@
-import { ScreenStub } from '@/ui/ScreenStub';
-
-export default function MusicAlbumRoute() {
-  return <ScreenStub id="S-04" name="Music album" />;
-}
+/** S-04 Music: one artist, album or folder. */
+export { MusicPage as default } from '@/features/library/Music';

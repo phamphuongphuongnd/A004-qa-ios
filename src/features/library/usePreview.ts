@@ -20,7 +20,8 @@ export async function troubleWith(item: MediaItem): Promise<PreviewTrouble> {
 export function usePreview() {
   const viewing = useViewing();
   const item = viewing?.items[viewing.index] ?? null;
-  const [trouble, setTrouble] = useState<{ key: string; why: PreviewTrouble } | null>(null);
+  /** By item: the photos beside the one on screen load too. */
+  const [troubles, setTroubles] = useState<ReadonlyMap<string, PreviewTrouble>>(new Map());
   const key = item?.key ?? '';
   const liked = useLive(() => !!key && isFavorite(db, key), [key], ['favorites']);
   /** For "Cast to Living Room TV". */
@@ -35,10 +36,18 @@ export function usePreview() {
     tvName,
     /** The whole list from here on becomes the queue. */
     cast: () => (viewing && item ? castItems(viewing.items, { startIndex: viewing.index }) : 'empty'),
-    trouble: trouble?.key === key ? trouble.why : null,
+    troubleOf: (of: MediaItem): PreviewTrouble | null => troubles.get(of.key) ?? null,
     /** The picture or the player reported an error. */
-    failed: async (which: MediaItem) => setTrouble({ key: which.key, why: await troubleWith(which) }),
+    failed: async (which: MediaItem) => {
+      const why = await troubleWith(which);
+      setTroubles((was) => new Map(was).set(which.key, why));
+    },
     /** "Try again". */
-    retry: () => setTrouble(null),
+    retry: (of: MediaItem) =>
+      setTroubles((was) => {
+        const left = new Map(was);
+        left.delete(of.key);
+        return left;
+      }),
   };
 }

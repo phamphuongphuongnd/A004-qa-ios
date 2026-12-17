@@ -1,5 +1,5 @@
 /** S-26, S-27, S-28 without a look. */
-import { readFileSync } from 'fs';
+import { existsSync, readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 
 import pkg from '../../../../package.json';
@@ -9,9 +9,9 @@ import type { TargetDevice, TargetKind } from '@/targets/types';
 
 import { run, type FakeRemotes } from '../../remote/testing/fakeRemotes';
 import { PRIVACY_URL, promises } from '../about';
-import { ALL_LICENSES, LIBRARIES } from '../licenses';
+import { ALL_LICENSES, LICENSES } from '../licenses';
 import { qualityChoices, themeChoices, timeChoices, useSettingsPage } from '../page';
-import { forgetText, useRenameTv, useSavedTvs, usedText, waysText } from '../savedTvs';
+import { forgetText, useSavedTvs, usedText, waysText } from '../savedTvs';
 import { useTroubles } from '../troubleshooting';
 
 const mockPush = jest.fn();
@@ -117,20 +117,6 @@ describe('Saved TVs', () => {
     expect(forgetText(false)).toBe('TVBeam will remove it from this list. Nothing on the TV changes.');
     await s.end();
   });
-
-  it('rename: an empty name is said under the box, a good one is kept', async () => {
-    const { id } = rememberDevice(db, [way('cast', 'Living Room TV', 30)], NOON);
-    const r = await run(() => useRenameTv({ id, name: 'Living Room TV' }));
-    expect(r.now.value).toBe('Living Room TV');
-    await r.tell(() => r.now.change('   '));
-    await r.tell(() => expect(r.now.save()).toBe(false));
-    expect(r.now.error).toBe('Enter a name.');
-    await r.tell(() => r.now.change('Big one'));
-    expect(r.now.error).toBeNull();
-    await r.tell(() => expect(r.now.save()).toBe(true));
-    expect(listDevices(db)[0]!.customName).toBe('Big one');
-    await r.end();
-  });
 });
 
 it('S-27: seven headings, one open at a time; an error can open its own', async () => {
@@ -155,14 +141,22 @@ describe('S-28', () => {
     expect(promises()).toHaveLength(4);
     expect(PRIVACY_URL === '' || /^https:\/\//.test(PRIVACY_URL)).toBe(true);
   });
-  it('licences: every library of package.json, each as its own package says; smbj as in its Gradle file', () => {
+  it('licences: every library of package.json, as its own package says, and of our Gradle files; run scripts/make-licenses.mjs', () => {
     const root = join(__dirname, '../../../..');
-    expect(LIBRARIES.map((l) => l.name).sort()).toEqual(Object.keys(pkg.dependencies).sort());
-    for (const l of LIBRARIES) {
+    expect(LICENSES.npm.map((l) => l.name).sort()).toEqual(Object.keys(pkg.dependencies).sort());
+    for (const l of LICENSES.npm) {
       const own = JSON.parse(readFileSync(join(root, 'node_modules', l.name, 'package.json'), 'utf8')) as { license?: string };
-      expect(`${l.name} ${own.license}`).toBe(`${l.name} ${l.license}`);
+      expect(`${l.name} ${l.license}`).toBe(`${l.name} ${own.license}`);
     }
-    expect(readFileSync(join(root, 'modules/tvbeam-smb/android/build.gradle'), 'utf8')).toContain('com.hierynomus:smbj');
-    expect(ALL_LICENSES.at(-1)).toEqual({ name: 'Figtree', license: 'SIL Open Font License 1.1' });
+    const asked = readdirSync(join(root, 'modules')).flatMap((m) => {
+      const file = join(root, 'modules', m, 'android/build.gradle');
+      return existsSync(file) ? [...readFileSync(file, 'utf8').matchAll(/implementation ["']([\w.-]+):([\w.-]+)/g)].map((x) => [x[1]!, x[2]!] as const) : [];
+    });
+    expect(asked.length).toBeGreaterThan(2);
+    const names = LICENSES.native.map((l) => l.name);
+    expect(asked.filter(([g, n]) => g !== 'com.facebook.react' && !names.includes(g) && !names.includes(`${g}:${n}`))).toEqual([]);
+    expect(names).toEqual(expect.arrayContaining(['google-cast-sdk', 'com.google.android.gms', 'com.hierynomus', 'org.bouncycastle:bcprov-jdk18on']));
+    expect(LICENSES.fonts).toEqual([{ name: 'Figtree', license: 'SIL Open Font License 1.1' }]);
+    expect(ALL_LICENSES.every((l) => l.name && l.license)).toBe(true);
   });
 });

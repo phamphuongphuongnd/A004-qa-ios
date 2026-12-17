@@ -1,5 +1,2 @@
-import { ScreenStub } from '@/ui/ScreenStub';
-
-export default function PrivacyAndAboutRoute() {
-  return <ScreenStub id="S-28" name="Privacy & about" />;
-}
+/** S-28 Privacy & about. */
+export { PrivacyScreen as default } from '@/features/settings/PrivacyScreen';

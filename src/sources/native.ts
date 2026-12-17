@@ -50,6 +50,8 @@ interface NativeLibrary {
   refresh(): void;
   describe(uris: string[]): Promise<NativeEntry[]>;
   release(uri: string): Promise<void>;
+  /** Without opening the file; `unknown` = cannot be told cheaply. Android: content://, iPhone: ph:// and file://. */
+  exists(uri: string): Promise<'yes' | 'gone' | 'unknown'>;
   /** iPhone: the system's picker, with a bookmark for each file. Android uses expo-document-picker. */
   pickFiles(types: string[]): Promise<NativeEntry[]>;
   /** iPhone: the music library has its own permission. */

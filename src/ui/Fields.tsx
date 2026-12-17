@@ -6,6 +6,7 @@ import { t } from '@/i18n';
 import { Button, IconButton } from './Button';
 import { needsDoneBar, useFieldFocus } from './form';
 import { Icon } from './Icon';
+import { useLayoutInfo } from './layout';
 import { family, useColors } from './theme';
 import { RADIUS } from './tokens';
 import { Txt } from './Txt';
@@ -99,11 +100,12 @@ interface SearchFieldProps extends Omit<TextInputProps, 'style' | 'value' | 'onC
 }
 /** S-06, in place of a title. The ✕ empties it. */
 export function SearchField({ value, onChangeText, label, ref, onFocus, onBlur, ...input }: SearchFieldProps) {
+  const { stacked } = useLayoutInfo();
   const c = useColors();
   const { block, focused, input: focusing } = useFieldFocus({ onFocus, onBlur });
   return (
     <View ref={block} collapsable={false} style={[styles.box, styles.search, { backgroundColor: c.surface, borderColor: focused ? c.accent : c.line }, focused && { boxShadow: `0 0 0 3px ${c.accentSoft}` }]}>
-      <Icon name="search" size={20} />
+      {stacked ? null : <Icon name="search" size={20} />}
       <TextInput
         ref={ref}
         accessibilityLabel={label}

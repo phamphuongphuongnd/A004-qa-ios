@@ -1,5 +1,2 @@
-import { ScreenStub } from '@/ui/ScreenStub';
-
-export default function AlbumRoute() {
-  return <ScreenStub id="S-03" name="Album" />;
-}
+/** S-03 Album / Folder. */
+export { Album as default } from '@/features/library/Album';

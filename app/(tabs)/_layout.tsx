@@ -1,15 +1,19 @@
 import { Tabs } from 'expo-router';
-import { useTranslation } from 'react-i18next';
 
-/** product.md §4: four tabs. The look (icons, mini-player above the bar) comes with the theme in Step 3. */
+import { useLayoutInfo } from '@/ui/layout';
+import { TABS } from '@/ui/navigation';
+import { TabBar } from '@/ui/TabBar';
+import { useColors } from '@/ui/theme';
+
+/** product.md §4: four tabs, at the left on a tablet. The mini-player is drawn by `<Screen tab>`. */
 export default function TabsLayout() {
-  const { t } = useTranslation();
+  const c = useColors();
+  const { wide } = useLayoutInfo();
   return (
-    <Tabs screenOptions={{ headerShown: false }}>
-      <Tabs.Screen name="index" options={{ title: t('tabs.library') }} />
-      <Tabs.Screen name="saved" options={{ title: t('tabs.saved') }} />
-      <Tabs.Screen name="remote" options={{ title: t('tabs.remote') }} />
-      <Tabs.Screen name="settings" options={{ title: t('tabs.settings') }} />
+    <Tabs screenOptions={{ headerShown: false, tabBarPosition: wide ? 'left' : 'bottom', sceneStyle: { backgroundColor: c.bg } }} tabBar={(props) => <TabBar {...props} />}>
+      {TABS.map(({ route, label }) => (
+        <Tabs.Screen key={route} name={route} options={{ title: label() }} />
+      ))}
     </Tabs>
   );
 }

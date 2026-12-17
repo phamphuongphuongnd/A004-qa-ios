@@ -1,6 +1,6 @@
 /**
- * The page a TV's web browser opens (product.md S-11; mockups design/canvas/TV-*.dc.html). One file, nothing from the
- * internet, sent as it is by FileServer.openPage. Messages: protocol.ts. The phone decides everything; the page only does
+ * The page a TV's web browser opens (product.md S-11). One file, nothing from the internet, sent as it is by
+ * FileServer.openPage. Colours: the dark set of src/ui/tokens.ts, the mockup has no TV page. Messages: protocol.ts. The phone decides everything; the page only does
  * what it is told and says what it sees.
  *
  * Written for old TVs: ES5, no framework, no fetch / Promise / object-fit / flexbox / CSS variables needed. Lowest
@@ -16,23 +16,22 @@ import { LOST_MS } from '../lost';
 const GIVE_UP_MS = LOST_MS + 15_000;
 
 const LOGO =
-  '<svg class="logo" viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="26" fill="#006A6B"/>' +
-  '<rect x="30" y="22" width="60" height="42" fill="#FFFFFF" rx="6"/><circle cx="74" cy="36" r="6.5" fill="#FFC857"/>' +
-  '<path d="M35 59L50 41L60 52L67 45L85 59z" fill="#006A6B"/><rect x="48" y="69" width="26" height="5" fill="#FFFFFF" rx="2.5"/>' +
-  '<rect x="16" y="46" width="26" height="44" fill="#003F40" rx="6"/><rect x="19.5" y="50" width="19" height="33" fill="#FFC857" rx="3"/></svg>';
+  '<svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#1F6B4F"/><g fill="none" stroke="#FFFFFF" stroke-linejoin="round" stroke-linecap="round">' +
+  '<rect x="13" y="17" width="38" height="26" rx="5" stroke-width="3.2"/><path d="M17 39l8-9 5 5 6-7 11 11" stroke-width="3"/><path d="M24 50h16" stroke-width="3.2"/></g>' +
+  '<circle cx="40" cy="25" r="2.8" fill="#FFFFFF"/></svg>';
 
 /** 1rem = 10 px of the 960 x 540 mockup, whatever size the browser says the screen has (fit() below). */
 const CSS = String.raw`
 html{font-size:10px;height:100%}
-body{margin:0;height:100%;overflow:hidden;background:#0B1010;color:#FFFFFF;font-family:Figtree,system-ui,"Segoe UI",Roboto,Arial,sans-serif;line-height:1.3;cursor:default}
+body{margin:0;height:100%;overflow:hidden;background:#141210;color:#FAF7F2;font-family:Figtree,system-ui,"Segoe UI",Roboto,Arial,sans-serif;line-height:1.3;cursor:default}
 .full{position:absolute;left:0;top:0;width:100%;height:100%}
 .card{display:table}
 .middle{display:table-cell;vertical-align:middle;text-align:center;padding:0 4rem}
 .off{display:none}
 .logo{display:block;width:8.8rem;height:8.8rem;margin:0 auto 1.6rem}
 h1{margin:0;font-size:3.4rem;font-weight:700}
-.note{font-size:2.2rem;font-weight:500;color:#B9C6C6;margin-top:1.6rem}
-button{display:inline-block;height:7.2rem;line-height:7.2rem;padding:0 5.6rem;margin:2.2rem 0 .6rem;border:0;border-radius:3.6rem;background:#62D6D1;color:#002F2E;font-family:inherit;font-size:2.6rem;font-weight:700;cursor:pointer}
+.note{font-size:2.2rem;font-weight:500;color:#C1B9AD;margin-top:1.6rem}
+button{display:inline-block;height:7.2rem;line-height:7.2rem;padding:0 5.6rem;margin:2.2rem 0 .6rem;border:0;border-radius:3.6rem;background:#8FD8B4;color:#123F2F;font-family:inherit;font-size:2.6rem;font-weight:700;cursor:pointer}
 button:focus{outline:.4rem solid #FFFFFF;outline-offset:.4rem}
 #ready .logo{width:10.4rem;height:10.4rem;margin-bottom:2.2rem}
 #ready h1{font-size:3.6rem}
@@ -41,22 +40,22 @@ button:focus{outline:.4rem solid #FFFFFF;outline-offset:.4rem}
 #media{position:absolute;background:#000000}
 .photo{position:absolute}
 #art{display:block;margin:0 auto 2.4rem;border-radius:1.8rem}
-#bar{height:.6rem;width:48rem;margin:2.4rem auto 0;border-radius:.3rem;background:#344040;overflow:hidden}
-#fill{height:100%;width:0;background:#62D6D1}
-#chip{position:absolute;left:3.2rem;bottom:2.8rem;max-width:80%;padding:1.4rem 2.2rem;border-radius:1.8rem;background:#0B1010;background:rgba(11,16,16,.86);opacity:0;-webkit-transition:opacity .6s;transition:opacity .6s;white-space:nowrap}
+#bar{height:.6rem;width:48rem;margin:2.4rem auto 0;border-radius:.3rem;background:#4D4A46;overflow:hidden}
+#fill{height:100%;width:0;background:#FAF7F2}
+#chip{position:absolute;left:3.2rem;bottom:2.8rem;max-width:80%;padding:1.4rem 2.2rem;border-radius:1.8rem;background:#26221D;background:rgba(38,34,29,.9);opacity:0;-webkit-transition:opacity .6s;transition:opacity .6s;white-space:nowrap}
 #chip.on{opacity:1}
 #chip .logo{display:inline-block;width:4.4rem;height:4.4rem;margin:0 1.6rem 0 0;vertical-align:middle}
 #chip .text{display:inline-block;vertical-align:middle;text-align:left;max-width:66rem}
 .name{font-size:2.6rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.time{font-size:1.8rem;font-weight:500;color:#D5DEDE}
+.time{font-size:1.8rem;font-weight:500;color:#C6C5C3}
 .time:empty{display:none}
 #ask{position:absolute;left:0;right:0;bottom:3rem;text-align:center}
 #ask .note{margin-top:.6rem}
-#music{background:#0B1010}
-#stage.asks{background:#0B1010}
+#music{background:#141210}
+#stage.asks{background:#141210}
 .asks #music{height:74%}
 .asks #bar,.asks #musicTime{display:none}
-#sound{position:absolute;right:3.2rem;top:2.8rem;padding:1.2rem 2rem;border-radius:1.8rem;background:#62D6D1;color:#002F2E;font-size:2rem;font-weight:700}
+#sound{position:absolute;right:3.2rem;top:2.8rem;padding:1.2rem 2rem;border-radius:1.8rem;background:#8FD8B4;color:#123F2F;font-size:2rem;font-weight:700}
 #subs{position:absolute;left:5%;right:5%;bottom:5%;text-align:center;font-weight:600;line-height:1.35}
 #chip.on+#subs{bottom:12.4rem}
 #subs.small{font-size:2.4rem}#subs.medium{font-size:3.2rem}#subs.large{font-size:4.4rem}

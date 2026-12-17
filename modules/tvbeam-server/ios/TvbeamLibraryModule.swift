@@ -1,6 +1,7 @@
 import AVFoundation
 import ExpoModulesCore
 import MediaPlayer
+import Photos
 import UIKit
 import UniformTypeIdentifiers
 
@@ -82,6 +83,23 @@ public final class TvbeamLibraryModule: Module {
 
     AsyncFunction("describe") { (uris: [String], promise: Promise) in
       describeFiles(uris.compactMap { URL(string: $0) }, promise)
+    }.runOnQueue(queue)
+
+    /// `yes` · `gone` · `unknown`, without reading the file: an iCloud photo or video is NOT downloaded to look at it.
+    AsyncFunction("exists") { (uri: String) -> String in
+      switch uri.prefix(while: { $0 != ":" }).lowercased() {
+      case "ph":
+        // With "selected photos" only, an asset outside the selection looks missing: not told.
+        guard PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized else { return "unknown" }
+        return ByteSources.photoAsset(uri) == nil ? "gone" : "yes"
+      case "file":
+        guard let url = URL(string: uri) else { return "unknown" }
+        if FileManager.default.fileExists(atPath: url.path) { return "yes" }
+        // Picked in Files in an earlier run: the bookmark finds it, also when it has moved; it fails when it is deleted.
+        return FileBookmarks.resolve(uri) == nil ? "gone" : "yes"
+      default:
+        return "unknown"
+      }
     }.runOnQueue(queue)
 
     AsyncFunction("release") { (uri: String) in

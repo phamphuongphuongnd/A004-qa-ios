@@ -16,7 +16,7 @@ import { getSetting, setSettings } from '@/db/repos/settings';
 import type { FormatCheck, MediaItem } from '@/media/types';
 import type { WifiState } from '@/net/types';
 import type { MediaCommand, NowPlayingInfo } from '@/playback/types';
-import { pausePhoto, photoLeftMs, resumePhoto, setPhotoSeconds, startPhoto, type PhotoTimer } from '@/queue/photoTimer';
+import { pausePhoto, photoLeftMs, photoShownMs, resumePhoto, setPhotoSeconds, startPhoto, type PhotoTimer } from '@/queue/photoTimer';
 import {
   addToQueue, createQueue, currentEntry, EMPTY_QUEUE, goTo, hasNext, indexOfEntry, moveEntry, nextIndex, nextRepeat, playNext, previousStep,
   removeEntry, restoreEntry, setRepeat, setShuffle, type Added, type Queue, type QueueEntry, type Removed, type Repeat,
@@ -184,6 +184,10 @@ export class CastController {
   private sleepTimer: SleepTimer | null = null;
   private music: readonly MediaItem[] = [];
   private musicOn: 'off' | 'playing' | 'paused' = 'off';
+  /** Paused by its own button (S-16 "Music"): the photos go on, and the next one does not start it again. */
+  private musicHeld = false;
+  private markRead = false;
+  private markedOn = false;
   private hostOn = false;
   private hostKey = '';
   private readonly offHost: () => void;
@@ -192,7 +196,7 @@ export class CastController {
     this.store = new QueueStore(deps.db);
     this.snap = {
       phase: 'disconnected', tv: null, connectingTo: null, waitingForTv: false, queue: EMPTY_QUEUE, status: 'idle', problem: null, notice: null, prompt: null,
-      checking: null, volume: undefined, volumeKeys: 0, muted: false, photoSeconds: 5, sleep: null, caption: 'auto', captionOffsetMs: 0, hasMusic: false,
+      checking: null, volume: undefined, profile: null, batteryHint: false, volumeKeys: 0, muted: false, photoSeconds: 5, sleep: null, caption: 'auto', captionOffsetMs: 0, hasMusic: false,
     };
     this.prog = { positionMs: 0, durationMs: undefined, atMono: deps.clock.mono(), running: false };
     this.offHost = deps.host.onCommand((c) => this.onHostCommand(c));
@@ -219,13 +223,17 @@ export class CastController {
   /** null = off, or the length of the item is not known. */
   sleepLeftMs = (): number | null => (this.sleepTimer ? sleepLeftMs(this.sleepTimer, this.deps.clock.mono(), this.itemLeftMs()) : null);
 
-  private set(patch: Partial<CastSnapshot>): void {
+  private set(given: Partial<CastSnapshot>): void {
+    // What the file holds follows the item on the TV, whoever changed the order.
+    const profile = this.order?.check?.profile ?? null;
+    const patch = profile === this.snap.profile ? given : { ...given, profile };
     let changed = false;
     for (const k in patch) {
       if (!Object.is(this.snap[k as keyof CastSnapshot], patch[k as keyof CastSnapshot])) changed = true;
     }
     if (!changed) return;
     this.snap = { ...this.snap, ...patch };
+    this.markCasting();
     this.syncHost();
     for (const l of [...this.listeners]) l();
   }
@@ -248,6 +256,7 @@ export class CastController {
 
   /** The queue of the last run (§3.1). Call once, after the first screen is drawn. Never connects by itself (§3.6). */
   restore(): void {
+    this.readMark();
     if (this.snap.queue.entries.length || this.order) return;
     this.safely('restore', () => {
       const { queue, positionMs } = this.store.load();
@@ -255,6 +264,31 @@ export class CastController {
       this.setProgress(positionMs, currentEntry(queue)?.item.durationMs, false);
       this.set({ queue, photoSeconds: getSetting(this.deps.db, 'photoSeconds') });
     });
+  }
+
+  /** Saved while something is on the TV, so the next start knows that the app was ended in the middle of it. */
+  private markCasting(): void {
+    const on = this.isCasting() && this.snap.status !== 'failed';
+    if (on === this.markedOn) return;
+    this.readMark(); // before it is overwritten
+    this.markedOn = on;
+    this.safely('mark', () => setSettings(this.deps.db, { castWasOn: on }));
+  }
+
+  private readMark(): void {
+    if (this.markRead) return;
+    this.markRead = true;
+    this.safely('mark', () => {
+      if (!getSetting(this.deps.db, 'castWasOn')) return;
+      setSettings(this.deps.db, { castWasOn: false });
+      if (!getSetting(this.deps.db, 'batteryHintShown')) this.set({ batteryHint: true });
+    });
+  }
+
+  /** "Fix it" or "Not now": the card does not come again. */
+  batteryHintDone(): void {
+    this.safely('mark', () => setSettings(this.deps.db, { batteryHintShown: true }));
+    this.set({ batteryHint: false });
   }
 
   dispose(): void {
@@ -409,6 +443,24 @@ export class CastController {
     return this.connect(this.lastTargets, { kind: this.lastKind, confirmed: true });
   }
 
+  /**
+   * "Play again" after the TV stopped it, "Reconnect and play": the same TV, the same place. Goes on at once when still
+   * connected. `needsTv` never comes out: the last TV is asked again, and when that fails nothing waits for one.
+   */
+  async playAgain(): Promise<'started' | ConnectResult> {
+    if (this.play() === 'started') return 'started';
+    const result = await this.reconnect();
+    if (result !== 'connected') this.cancelConnect();
+    return result;
+  }
+
+  /** Time of the photo on the TV: 0…1, and whether it runs. null = no slideshow photo (S-16 bar). */
+  photoNow(): { part: number; running: boolean } | null {
+    if (!this.photo) return null;
+    const now = this.deps.clock.mono();
+    return { part: Math.min(1, photoShownMs(this.photo, now) / Math.max(1, this.photo.totalMs)), running: this.photo.since !== null };
+  }
+
   /** What "Test my TV" would interrupt: not null → "Start the test?" first (S-22). Paused and loading count too. */
   playingNow(): MediaItem | null {
     return this.isCasting() ? this.order!.entry.item : null;
@@ -511,6 +563,7 @@ export class CastController {
     if (reason !== 'switch') {
       this.sleepTimer = null;
       this.music = [];
+      this.musicHeld = false;
       this.stopMusic();
       this.set({ hasMusic: false });
     } else if (this.musicOn === 'playing') {
@@ -672,6 +725,7 @@ export class CastController {
       this.stopMusic();
       const show = p.options.slideshow;
       this.music = show?.music ?? [];
+      this.musicHeld = false;
       this.set({ queue: p.queue, photoSeconds: show?.seconds ?? getSetting(this.deps.db, 'photoSeconds'), hasMusic: this.music.length > 0 });
       this.saveQueueSoon();
     } else {
@@ -783,6 +837,7 @@ export class CastController {
       if (!supports(session.capabilities, item.kind)) throw new TargetError('unsupported', 'kindNotSupported');
       if (!order.check && item.kind !== 'photo') order.check = await this.checkFormat(item, signal);
       if (!live()) return;
+      this.set({});
       const rotation = getRotation(db, item.key);
       const style: SubtitleStyle = { size: getSetting(db, 'subtitleSize'), background: getSetting(db, 'subtitleBackground') };
       const preparing = media.prepare(
@@ -965,10 +1020,7 @@ export class CastController {
     if (order.paused) this.photo = pausePhoto(this.photo, this.deps.clock.mono());
     this.set({ status: order.paused ? 'paused' : 'playing', problem: null });
     this.armPhoto();
-    if (this.musicOn === 'off' && this.music.length && !order.paused) {
-      this.musicOn = 'playing';
-      this.safely('music', () => this.deps.music.start(this.music));
-    } else this.syncMusic();
+    this.syncMusic();
   }
 
   private armPhoto(): void {
@@ -993,12 +1045,44 @@ export class CastController {
 
   /** Music goes with the photos: pauses with them, and while a video of a mixed queue plays. */
   private syncMusic(): void {
-    if (this.musicOn === 'off') return;
     const order = this.order;
-    const play = !!order && !order.paused && order.entry.item.kind === 'photo';
+    const play = !this.musicHeld && !!order && !order.paused && order.entry.item.kind === 'photo';
+    if (this.musicOn === 'off') {
+      // It begins with the first photo that is really on the TV.
+      if (!play || !order.shown || !this.music.length) return;
+      this.musicOn = 'playing';
+      return this.safely('music', () => this.deps.music.start(this.music));
+    }
     if (play === (this.musicOn === 'playing')) return;
     this.musicOn = play ? 'playing' : 'paused';
     this.safely('music', () => (play ? this.deps.music.resume() : this.deps.music.pause()));
+  }
+
+  /** S-16 "Change music", while casting. `[]` = no music. Begins at once when a photo is showing. */
+  setMusic(tracks: readonly MediaItem[]): void {
+    if (!this.link) return;
+    this.stopMusic();
+    this.music = tracks;
+    this.musicHeld = false;
+    this.set({ hasMusic: tracks.length > 0 });
+    this.syncMusic();
+  }
+
+  /** Only the music: the photos go on. */
+  pauseMusic(): void {
+    this.musicHeld = true;
+    this.syncMusic();
+  }
+
+  /** While the slideshow itself is paused the music waits for it (product.md §3.3). */
+  resumeMusic(): void {
+    this.musicHeld = false;
+    this.syncMusic();
+  }
+
+  /** "Phone volume" of the music, 0…1. */
+  setMusicVolume(volume: number): void {
+    this.safely('music', () => this.deps.music.setVolume(volume));
   }
 
   private stopMusic(): void {
@@ -1388,10 +1472,6 @@ export class CastController {
         this.armPhoto();
       }
       if (order.shown) this.set({ status: paused ? 'paused' : 'playing' });
-      if (!paused && order.shown && this.musicOn === 'off' && this.music.length) {
-        this.musicOn = 'playing';
-        this.safely('music', () => this.deps.music.start(this.music));
-      }
       return this.syncMusic();
     }
     if (!order.accepted) return; // sent with the item

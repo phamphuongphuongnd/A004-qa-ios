@@ -6,10 +6,11 @@ import { libraryGroups, libraryPage, type LibraryGroup } from '@/sources/library
 export const SHOWN = 6;
 export const RECENT_MAX = 5;
 
+export type FoundAlbum = LibraryGroup & { kind: 'photo' | 'video' };
 export interface Found {
   videos: { items: MediaItem[]; total: number };
   music: { items: MediaItem[]; total: number };
-  albums: { items: LibraryGroup[]; total: number };
+  albums: { items: FoundAlbum[]; total: number };
   photos: { items: MediaItem[]; total: number };
 }
 
@@ -22,9 +23,13 @@ export async function searchLibrary(query: string): Promise<Found> {
   const [videos, music, photos, photoAlbums, videoFolders] = await Promise.all([
     items('video'), items('audio'), items('photo'), libraryGroups('photo', 'folder', query), libraryGroups('video', 'folder', query),
   ]);
-  const have = new Set(photoAlbums.map((a) => a.id));
-  const albums = [...photoAlbums, ...videoFolders.filter((f) => !have.has(f.id))];
+  const albums = bothKinds(photoAlbums, videoFolders);
   return { videos, music, albums: { items: albums.slice(0, SHOWN), total: albums.length }, photos };
+}
+/** A folder with photos and videos comes once, as photos. */
+export function bothKinds(photoAlbums: readonly LibraryGroup[], videoFolders: readonly LibraryGroup[]): FoundAlbum[] {
+  const have = new Set(photoAlbums.map((a) => a.id));
+  return [...photoAlbums.map((a) => ({ ...a, kind: 'photo' as const })), ...videoFolders.filter((f) => !have.has(f.id)).map((f) => ({ ...f, kind: 'video' as const }))];
 }
 export const nothingFound = (f: Found) => !f.videos.total && !f.music.total && !f.albums.total && !f.photos.total;
 

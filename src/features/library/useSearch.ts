@@ -11,6 +11,7 @@ export function useSearch() {
   const [got, setGot] = useState<{ query: string; found: Found | null } | null>(null);
   const [recent, setRecent] = useState(remembered.searches);
   const asked = query.trim();
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!asked) return;
     let live = true;
@@ -24,7 +25,7 @@ export function useSearch() {
       live = false;
       clearTimeout(timer);
     };
-  }, [asked]);
+  }, [asked, attempt]);
   const save = (next: readonly string[]) => {
     remembered.setSearches(next);
     setRecent(next);
@@ -37,6 +38,8 @@ export function useSearch() {
     /** What `found` belongs to; for the bold letters. */
     shown: asked && got ? got.query : '',
     found: asked ? (got?.found ?? null) : null,
+    /** "Try again" after `failed`. */
+    retry: () => setAttempt(attempt + 1),
     recent,
     /** Search key of the keyboard, or a result was opened: worth remembering. Half-typed words are not. */
     keep: () => save(withSearch(recent, query)),

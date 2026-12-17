@@ -2,7 +2,7 @@
 import { formatPlayed, listDevices, saveTestResult } from '@/db/repos/devices';
 import { listRecents } from '@/db/repos/recents';
 import { getResume, getRotation, saveResume } from '@/db/repos/resume';
-import { getSettings, setSettings } from '@/db/repos/settings';
+import { getSetting, getSettings, setSettings } from '@/db/repos/settings';
 import type { FormatCheck } from '@/media/types';
 
 import { MediaError } from '../ports';
@@ -1314,6 +1314,130 @@ describe('reading from React', () => {
     await w.wait(70_000);
     expect(w.s.status).toBe('playing');
     expect(w.errors.length).toBeGreaterThan(0);
+  });
+});
+
+describe('what S-12 and S-16 read', () => {
+  it('profile: what the file holds, while it is on the TV; gone with it', async () => {
+    const profile = { audio: [{ index: 0 }, { index: 1 }], subtitles: [] } as unknown as NonNullable<FormatCheck['profile']>;
+    w.media.checks.set('a', { verdict: 'good', reasons: [], formatKey: 'mp4/h264/aac', profile });
+    await playing('a b');
+    expect(w.s.profile).toBe(profile);
+    w.c.next();
+    await w.wait(500);
+    expect(w.s.profile).toBeNull();
+    await w.c.stopCasting();
+    expect(w.s.profile).toBeNull();
+  });
+
+  it('photo time: grows, stands still while paused, restarts on the next photo', async () => {
+    await w.connect();
+    w.c.startSlideshow(list('p1 p2 p3', 'photo'), { seconds: 10, shuffle: false, repeat: true, startIndex: 0 });
+    await w.wait(1500);
+    expect(w.c.photoNow()).toEqual({ part: expect.any(Number), running: true });
+    await w.wait(4000);
+    const part = w.c.photoNow()!.part;
+    expect(part).toBeGreaterThan(0.4);
+    expect(part).toBeLessThan(0.6);
+    w.c.pause();
+    await w.wait(3000);
+    const held = w.c.photoNow()!;
+    await w.wait(3000);
+    expect([held.running, w.c.photoNow()!.part]).toEqual([false, held.part]);
+    w.c.play();
+    await w.wait(6000);
+    expect(w.c.photoNow()!.part).toBeLessThan(held.part);
+  });
+
+  it('"Play again" after Stop on the TV, with the session gone: the same TV, the same place', async () => {
+    await playing('a b');
+    await w.wait(5000);
+    w.tv.emit({ connection: 'ended', endReason: 'takenOver' });
+    expect(w.s.phase).toBe('disconnected');
+    const again = w.c.playAgain();
+    await w.wait(1000);
+    expect(await again).toBe('connected');
+    await w.wait(500);
+    expect([w.s.phase, w.s.status, w.now]).toEqual(['connected', 'playing', 'a']);
+    expect(await w.c.playAgain()).toBe('started');
+  });
+});
+
+describe('S-16 music, and the mark of a cast that was cut', () => {
+  const slides = async () => {
+    await w.connect();
+    w.c.startSlideshow(list('p1 p2 p3 p4 p5', 'photo'), { seconds: 5, shuffle: false, repeat: true, startIndex: 0 });
+    await w.wait(1500);
+  };
+
+  it('music chosen while the photos run: begins at once; changed; none', async () => {
+    await slides();
+    expect([w.music.log, w.s.hasMusic]).toEqual([[], false]);
+    w.c.setMusic(list('m1 m2', 'audio'));
+    expect([w.music.log, w.s.hasMusic]).toEqual([['start:2'], true]);
+    w.c.setMusic(list('m3', 'audio'));
+    expect(w.music.log).toEqual(['start:2', 'stop', 'start:1']);
+    w.c.setMusic([]);
+    expect([w.music.log.at(-1), w.s.hasMusic]).toEqual(['stop', false]);
+    await w.wait(11_000);
+    expect(w.music.log).toHaveLength(4);
+  });
+
+  it('its own Pause: the photos go on and the next ones leave it paused; Play goes on with it', async () => {
+    await slides();
+    w.c.setMusic(list('m1', 'audio'));
+    w.c.pauseMusic();
+    const first = w.now;
+    await w.wait(11_000);
+    expect(w.now).not.toBe(first);
+    w.c.pause();
+    w.c.play();
+    expect(w.music.log).toEqual(['start:1', 'pause']);
+    w.c.resumeMusic();
+    expect(w.music.log).toEqual(['start:1', 'pause', 'resume']);
+  });
+
+  it('paused slideshow: music chosen then waits for the photos', async () => {
+    await slides();
+    w.c.pause();
+    w.c.setMusic(list('m1', 'audio'));
+    w.c.resumeMusic();
+    expect(w.music.log).toEqual([]);
+    w.c.play();
+    expect(w.music.log).toEqual(['start:1']);
+  });
+
+  it('marked while something is on the TV, not after Stop, a lost TV or the end of the queue', async () => {
+    const mark = () => getSetting(w.db, 'castWasOn');
+    expect(mark()).toBe(false);
+    await playing();
+    expect(mark()).toBe(true);
+    w.c.pause();
+    expect(mark()).toBe(true);
+    await w.c.stopCasting();
+    expect(mark()).toBe(false);
+    await playing();
+    w.tv.emit({ connection: 'ended', endReason: 'lost' });
+    expect(mark()).toBe(false);
+  });
+
+  it('found at the next start: said once, until it was answered', () => {
+    setSettings(w.db, { castWasOn: true });
+    w.c.restore();
+    expect([w.s.batteryHint, getSetting(w.db, 'castWasOn')]).toEqual([true, false]);
+    w.c.batteryHintDone();
+    expect([w.s.batteryHint, getSetting(w.db, 'batteryHintShown')]).toEqual([false, true]);
+  });
+
+  it('a cast before the restore does not hide the mark', async () => {
+    setSettings(w.db, { castWasOn: true });
+    await playing();
+    expect([w.s.batteryHint, getSetting(w.db, 'castWasOn')]).toEqual([true, true]);
+  });
+  it('answered before: nothing is said', () => {
+    setSettings(w.db, { castWasOn: true, batteryHintShown: true });
+    w.c.restore();
+    expect(w.s.batteryHint).toBe(false);
   });
 });
 
