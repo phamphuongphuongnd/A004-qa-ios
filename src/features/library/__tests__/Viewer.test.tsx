@@ -18,6 +18,7 @@ import { FIT, fitted, within, zoomAt } from '../zoom';
 const mockPhone = makePhone();
 const mockPush = jest.fn();
 let mockParams: Record<string, string> = {};
+let mockFocused = true;
 let mockWindow = { width: 360, height: 780, scale: 3, fontScale: 1 };
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockWindow }));
 const mockBack = jest.fn();
@@ -25,7 +26,7 @@ const mockReplace = jest.fn();
 jest.mock('@/services/router', () => ({ router: { push: (to: unknown) => mockPush(to), replace: (to: unknown) => mockReplace(to), canGoBack: () => true, back: () => mockBack() } }));
 jest.mock('expo-router', () => {
   const React = jest.requireActual('react') as typeof import('react');
-  return { useLocalSearchParams: () => mockParams, useFocusEffect: (f: () => void) => React.useEffect(f, [f]), useIsFocused: () => true, usePathname: () => '/', useNavigation: () => ({ setOptions: () => {} }), usePreventRemove: () => {} };
+  return { useLocalSearchParams: () => mockParams, useFocusEffect: (f: () => void) => React.useEffect(f, [f]), useIsFocused: () => mockFocused, usePathname: () => '/', useNavigation: () => ({ setOptions: () => {} }), usePreventRemove: () => {} };
 });
 jest.mock('@/db', () => (jest.requireActual('../testing/db') as typeof import('../testing/db')).testDbModule());
 jest.mock('expo-sqlite', () => ({ addDatabaseChangeListener: () => ({ remove: () => {} }) }));
@@ -37,7 +38,7 @@ jest.mock('@/media/probe', () => ({ probeMedia: async () => mockProfile }));
 jest.mock('@/sources/native', () => ({ isIos: false }));
 const mockPlayers: FakePlayer[] = [];
 interface FakePlayer {
-  playing: boolean; status: string; duration: number; currentTime: number; on: Record<string, ((e: object) => void)[]>;
+  playing: boolean; status: string; duration: number; currentTime: number; released: boolean; on: Record<string, ((e: object) => void)[]>;
   play(): void; pause(): void; emit(name: string, e: object): void; addListener(name: string, l: (e: object) => void): { remove(): void };
 }
 jest.mock('expo-video', () => {
@@ -45,7 +46,7 @@ jest.mock('expo-video', () => {
   const { View } = jest.requireActual('react-native') as typeof import('react-native');
   const make = (): FakePlayer => {
     const p: FakePlayer = {
-      playing: false, status: 'loading', duration: 0, currentTime: 0, on: {},
+      playing: false, status: 'loading', duration: 0, currentTime: 0, released: false, on: {},
       play: () => ((p.playing = true), p.emit('playingChange', { isPlaying: true })),
       pause: () => ((p.playing = false), p.emit('playingChange', { isPlaying: false })),
       emit: (name, e) => p.on[name]?.forEach((l) => l(e)),
@@ -54,7 +55,13 @@ jest.mock('expo-video', () => {
     mockPlayers.push(p);
     return p;
   };
-  return { useVideoPlayer: (_: string, setup: (p: FakePlayer) => void) => React.useState(() => { const p = make(); setup(p); return p; })[0], VideoView: View };
+  // As expo-video: the player (and its media session) is released when the component that made it goes.
+  const useVideoPlayer = (_: string, setup: (p: FakePlayer) => void) => {
+    const p = React.useState(() => { const made = make(); setup(made); return made; })[0];
+    React.useEffect(() => () => void (p.released = true), [p]);
+    return p;
+  };
+  return { useVideoPlayer, VideoView: View };
 });
 let mockSource: (item: MediaItem) => Promise<{ uri: string; release(): void }>;
 const mockReleased = jest.fn();
@@ -66,6 +73,7 @@ let castSpy: jest.SpyInstance;
 beforeEach(async () => {
   mockWindow = { width: 360, height: 780, scale: 3, fontScale: 1 };
   mockOpens = 'yes';
+  mockFocused = true;
   mockPlayers.length = 0;
   for (const m of [mockPush, mockBack, mockReplace, mockReleased]) m.mockClear();
   mockSource = async (i) => ({ uri: i.uri, release: mockReleased });
@@ -152,6 +160,20 @@ describe('films and songs', () => {
     player.currentTime = 48;
     await tap(byLabel(d.all(), 'Play'));
     expect([player.playing, player.currentTime]).toEqual([true, 0]);
+    await d.unmount();
+  });
+  it('another page in front (a TV picked, S-12 over it): the player and its media session go; back here it goes on at its place', async () => {
+    const d = await open([film]);
+    const first = mockPlayers[0]!;
+    await act(async () => ((first.status = 'readyToPlay'), first.emit('statusChange', { status: 'readyToPlay' })));
+    await tap(byLabel(d.all(), 'Play'));
+    await act(async () => ((first.currentTime = 25), first.emit('timeUpdate', { currentTime: 25 })));
+    mockFocused = false;
+    await d.update(<GestureHandlerRootView><Viewer /></GestureHandlerRootView>);
+    expect([first.released, mockPlayers.length]).toEqual([true, 1]);
+    mockFocused = true;
+    await d.update(<GestureHandlerRootView><Viewer /></GestureHandlerRootView>);
+    expect([mockPlayers.length, mockPlayers[1]!.currentTime, mockPlayers[1]!.playing]).toEqual([2, 25, false]);
     await d.unmount();
   });
   it('a song: cover, name, artist', async () => {

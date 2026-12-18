@@ -1,5 +1,5 @@
 /** S-19 "View on phone": a photo, film or song before it goes to the TV. Black, the list it came from to swipe through. */
-import { useEvent } from 'expo';
+import { useEvent, useEventListener } from 'expo';
 import { useIsFocused } from 'expo-router';
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
@@ -49,6 +49,8 @@ function Pages({ p, item }: { p: ReturnType<typeof usePreview>; item: MediaItem 
   const [zoomed, setZoomed] = useState(false);
   const [foot, setFoot] = useState(0);
   const front = useIsFocused();
+  /** Where each film or song was left, to go on there when the page is in front again. */
+  const places = useRef(new Map<string, number>());
   useToastFloorOf(bars ? foot : insets.bottom);
 
   const cast = () => {
@@ -74,9 +76,12 @@ function Pages({ p, item }: { p: ReturnType<typeof usePreview>; item: MediaItem 
             {(uri, ready) =>
               of.kind === 'photo' ? (
                 <ZoomPhoto item={of} uri={uri} size={size} front={on} onTap={() => setBars((was) => !was)} onZoomed={setZoomed} onLoad={ready} onError={() => void p.failed(of)} />
-              ) : (
-                <Playing item={of} uri={uri} play={front} style={[size, inner]} onReady={ready} onFail={() => void p.failed(of)} />
-              )
+              ) : front ? (
+                // Only while this page is in front: every player of expo-video has a media session of its own, and Android
+                // gives the keys of a Bluetooth headset to the one that is paused while the phone plays no sound. Casting
+                // from here left one behind, and Play / Pause of the headset no longer reached the TV (A13, 18/12).
+                <Playing item={of} uri={uri} startMs={places.current.get(of.key)} onPlace={(ms) => places.current.set(of.key, ms)} style={[size, inner]} onReady={ready} onFail={() => void p.failed(of)} />
+              ) : null
             }
           </Loaded>
         )}
@@ -169,12 +174,14 @@ function Loaded({ item, onFail, children }: { item: MediaItem; onFail: () => voi
 }
 
 /** A film with Play in its middle, or a song with its cover. Nothing starts by itself. */
-function Playing({ item, uri, play, style, onReady, onFail }: { item: MediaItem; uri: string; play: boolean; style: object; onReady: () => void; onFail: () => void }) {
+function Playing({ item, uri, startMs, onPlace, style, onReady, onFail }: { item: MediaItem; uri: string; startMs?: number; onPlace: (ms: number) => void; style: object; onReady: () => void; onFail: () => void }) {
   const c = useColors();
   const { height } = useLayoutInfo();
   const player = useVideoPlayer(uri, (made) => {
     made.timeUpdateEventInterval = 0.5;
+    if (startMs) made.currentTime = startMs / 1000;
   });
+  useEventListener(player, 'timeUpdate', ({ currentTime }) => onPlace(currentTime * 1000));
   const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
   const { status } = useEvent(player, 'statusChange', { status: player.status });
   const tell = useRef({ onReady, onFail });
@@ -185,10 +192,6 @@ function Playing({ item, uri, play, style, onReady, onFail }: { item: MediaItem;
     if (status === 'readyToPlay') tell.current.onReady();
     if (status === 'error') tell.current.onFail();
   }, [status]);
-  // Another page or a call in front: no sound from behind.
-  useEffect(() => {
-    if (!play) player.pause();
-  }, [play, player]);
   const toggle = () => {
     if (isPlaying) return player.pause();
     // At its end it starts over.
