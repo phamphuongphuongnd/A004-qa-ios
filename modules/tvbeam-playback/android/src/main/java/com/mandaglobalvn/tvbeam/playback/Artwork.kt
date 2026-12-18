@@ -47,7 +47,8 @@ internal class Artwork {
       } catch (_: OutOfMemoryError) {
         null
       }
-      main.post { if (last.get() == mine) done(bitmap) }
+      // One that nobody waits for any more is given back now, not when the garbage collector comes (Q3b-01).
+      main.post { if (last.get() == mine) done(bitmap) else bitmap?.recycle() }
     }
   }
 

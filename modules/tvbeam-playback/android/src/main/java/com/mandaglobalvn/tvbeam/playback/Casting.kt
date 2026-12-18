@@ -70,6 +70,12 @@ internal object Casting {
   private var task: Pair<HeadlessJsTaskContext, Int>? = null
   private var art: Bitmap? = null
   private var artUri: String? = null
+  /**
+   * The picture before [art], given back as soon as the media session holds the next metadata. A slideshow loads one every
+   * few seconds (~0.8 MB each, native memory); left to the garbage collector, which a small Java heap seldom wakes, they
+   * piled up: native heap +95 MB in 26 minutes on an emulator (Q3b-01).
+   */
+  private var retired: Bitmap? = null
 
   /** false = the app is in the background and the system said no; tried again when the app is opened. */
   fun start(context: Context, listener: Listener, labels: Labels, info: NowPlaying): Boolean {
@@ -123,8 +129,11 @@ internal object Casting {
     task?.let { (tasks, id) -> tasks.finishTask(id) }
     task = null
     artwork.cancel()
+    // The session is released, the notification gone: nothing shows them any more.
+    retire(art)
     art = null
     artUri = null
+    dropRetired()
   }
 
   /** The app is open again: whatever the system refused or took away can be had back now. */
@@ -263,6 +272,8 @@ internal object Casting {
         .apply { art?.let { putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, it) } }
         .build(),
     )
+    // The session's description now holds [art] (or nothing): the one before is nobody's.
+    dropRetired()
     var actions = PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP
     if (info.hasPrevious) actions = actions or PlaybackState.ACTION_SKIP_TO_PREVIOUS
     if (info.hasNext) actions = actions or PlaybackState.ACTION_SKIP_TO_NEXT
@@ -280,14 +291,32 @@ internal object Casting {
 
   private fun loadArt(uri: String?) {
     artUri = uri
+    retire(art)
     art = null
     artwork.cancel()
     if (uri == null) return
     artwork.load(context ?: return, uri) { bitmap ->
+      if (artUri != uri || now == null) {
+        bitmap?.recycle() // asked for something else meanwhile
+        return@load
+      }
+      retire(art)
       art = bitmap
       val info = now
       if (bitmap != null && info != null) update(info)
     }
+  }
+
+  private fun retire(bitmap: Bitmap?) {
+    if (bitmap == null || bitmap === retired) return
+    dropRetired()
+    retired = bitmap
+  }
+
+  private fun dropRetired() {
+    val old = retired ?: return
+    retired = null
+    if (old !== art && !old.isRecycled) old.recycle()
   }
 
   private fun notification(info: NowPlaying): Notification {

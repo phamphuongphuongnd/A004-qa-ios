@@ -4,6 +4,11 @@
  */
 import { useSyncExternalStore } from 'react';
 
+import { isStorageFull } from '@/platform/storageFull';
+import { t } from '@/i18n';
+
+import { showToast } from './toasts';
+
 let crashed = false;
 const listeners = new Set<() => void>();
 const set = (next: boolean) => {
@@ -29,6 +34,9 @@ export function installCrashHandler(utils = (globalThis as { ErrorUtils?: ErrorU
   if (!utils) return;
   const original = utils.getGlobalHandler();
   utils.setGlobalHandler((error, isFatal) => {
+    // A write that found the phone full (Q3c-01): nothing was saved, and the page it came from stays as it was, so the
+    // person can free some space and press the same button again. Not "Something went wrong", which says all is saved.
+    if (isFatal && isStorageFull(error)) return showToast(t('storageFull'));
     if (dev || !isFatal) return original(error, isFatal);
     // Only the kind of error: its text can hold file names.
     console.error(`TVBeam: unexpected ${error instanceof Error ? error.name : 'error'}`);

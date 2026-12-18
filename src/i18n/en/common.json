@@ -113,6 +113,7 @@
   },
   "discard": { "title": "Discard changes?", "body": "What you changed here won’t be saved.", "keep": "Keep editing", "confirm": "Discard" },
   "crash": { "title": "Something went wrong", "body": "Your playlists, favorites and TVs are saved." },
+  "storageFull": "Your phone is out of storage. Free up some space and try again. Nothing was saved.",
   "renameTv": { "title": "Rename this TV", "label": "Name", "error": "Enter a name." },
   "forgetTv": {
     "title": "Forget “{{tv}}”?",

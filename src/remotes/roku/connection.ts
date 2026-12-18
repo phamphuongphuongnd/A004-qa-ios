@@ -11,8 +11,11 @@ const KEYS: Partial<Record<RemoteKey, string>> = {
 };
 /** On every Roku: when one of these is refused it is the setting, whatever number the answer has. */
 const ALWAYS = /^(Up|Down|Left|Right|Select|Back|Home|Info|Rev|Play|Fwd)$/;
-/** There is no open link to watch, so it is asked now and then whether it is still there. */
-export const LOOK_EVERY_MS = 15_000;
+/**
+ * There is no open link to watch, so it is asked now and then whether it is still there: two misses in a row, each up
+ * to 3 s, end it. Every 15 s it said "Connected" for ~44 s after the TV went (Q3c-02); now ≤ 13 s, like the others.
+ */
+export const LOOK_EVERY_MS = 5000;
 
 /** Roku's page: volume and power on "some devices, such as Roku TVs", channels on Roku TVs. */
 function keysOf(info: string): ReadonlySet<RemoteKey> {

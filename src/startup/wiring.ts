@@ -6,6 +6,9 @@
  * Each part loads when it is first needed and may be missing: see lazy.ts, spares.ts.
  */
 import { db, getNetworkFolder, trimResume } from '@/db';
+import { isStorageFull } from '@/platform/storageFull';
+import { t } from '@/i18n';
+import { showToast } from '@/ui/toasts';
 import { createMediaPreparer } from '@/media/preparer';
 import { lanHttp, lanNetwork } from '@/net';
 import { playbackHost } from '@/playback';
@@ -82,7 +85,11 @@ function castParts(): CastDeps {
     get network() {
       return network();
     },
-    onError: (where, e) => console.warn(`[cast] ${where}:`, e instanceof Error ? e.message : e),
+    onError: (where, e) => {
+      // The queue, its place or a mark could not be written: say so, the person should not think it is kept (Q3c-01).
+      if (isStorageFull(e)) showToast(t('storageFull'));
+      console.warn(`[cast] ${where}:`, e instanceof Error ? e.message : e);
+    },
   };
 }
 

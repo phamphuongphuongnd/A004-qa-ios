@@ -166,6 +166,8 @@ export class CastController {
   private continueWith: Continue | null = null;
   /** Where the current item starts when it is played again. */
   private placeMs = 0;
+  /** The queue entry the subtitle choice belongs to: kept when that entry loads again, even after "Queue finished". */
+  private captionFor: number | null = null;
 
   private connectSeq = 0;
   private connectAbort: AbortController | null = null;
@@ -772,7 +774,8 @@ export class CastController {
     link.want = { ...nothing(), load: order };
     link.seekEcho = null;
     this.setProgress(startMs, entry.item.durationMs, false);
-    this.set({ status: 'loading', problem: null, ...(last?.entry.id === entry.id ? null : { caption: 'auto' as const, captionOffsetMs: 0 }) });
+    this.set({ status: 'loading', problem: null, ...(this.captionFor === entry.id ? null : { caption: 'auto' as const, captionOffsetMs: 0 }) });
+    this.captionFor = entry.id;
     if (!this.hostOn) {
       this.hostOn = true;
       this.hostKey = '';
@@ -1751,13 +1754,21 @@ export class CastController {
   // ---------------------------------------------------------------- subtitles (S-17)
 
   setCaption(caption: CaptionChoice): void {
+    this.keepCaptionFor();
     this.set({ caption });
     this.resend();
   }
   /** ±60 s in steps of half a second. */
   setCaptionOffset(ms: number): void {
+    this.keepCaptionFor();
     this.set({ captionOffsetMs: clamp(Math.round(ms / 500) * 500, -60_000, 60_000) });
     this.resend();
+  }
+  /** Chosen with nothing on the TV ("Queue finished", stopped): for the item on screen, which "Play again" loads. */
+  private keepCaptionFor(): void {
+    const id = (this.order?.entry ?? currentEntry(this.snap.queue))?.id ?? null;
+    if (id !== this.captionFor) this.set({ caption: 'auto', captionOffsetMs: 0 });
+    this.captionFor = id;
   }
   setSubtitleStyle(style: SubtitleStyle): void {
     this.safely('settings', () => setSettings(this.deps.db, { subtitleSize: style.size, subtitleBackground: style.background }));

@@ -134,6 +134,37 @@ it('carried by the finger: it floats, the others make room, and it stays where i
   expect(order()).toEqual(['Family film', 'Birthday cake', 'First steps', 'Beach day', 'School play']);
 });
 
+it('Q2-03: a row lifted near the bottom of a long list does not run away down before the finger goes there', async () => {
+  // Only the edge scrolling runs on an interval: its time is counted here, not waited for (a busy machine made it flaky).
+  jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask', 'setTimeout', 'clearTimeout', 'Date', 'performance'] });
+  try {
+    const names = Array.from({ length: 31 }, (_, i) => `Clip ${i}`);
+    await setCast({ queue: queueOf(names) });
+    const d = await draw(<QueueScreen />);
+    const box = d.all().find((n) => n.props.onLayout && n.children?.some((c) => typeof c !== 'string' && c.props.testID === 'queue'))!;
+    await act(async () => box.props.onLayout({ nativeEvent: { layout: { height: 600 } } }));
+    // Scrolled so that row 20 (Clip 21) lies at the bottom edge, where carrying it further would scroll the list.
+    const scrolled = () => act(async () => lastList.props!.onScroll!({ nativeEvent: { contentOffset: { y: 20 * 64 - 600 + 64 + 8 } } } as never));
+    const wait = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
+    await scrolled();
+    await fire(gripOf(d.all(), 20), 'onActivate');
+    // The finger rests a moment (adb: a slow drag), then goes up two rows.
+    await wait(300);
+    await fire(gripOf(d.all(), 20), 'onUpdate', { translationY: -128 });
+    await fire(gripOf(d.all(), 20), 'onFinalize');
+    expect(order().indexOf('Clip 21')).toBe(19);
+    // Toward the edge it still scrolls: held there 0.3 s (~170 dp), it goes further down than the finger alone takes it.
+    await scrolled();
+    await fire(gripOf(d.all(), 20), 'onActivate');
+    await fire(gripOf(d.all(), 20), 'onUpdate', { translationY: 40 });
+    await wait(300);
+    await fire(gripOf(d.all(), 20), 'onFinalize');
+    expect(order().indexOf('Clip 20')).toBeGreaterThanOrEqual(23);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 it('a swipe shows "Remove"; "Undo" brings it back to its place', async () => {
   const d = await draw(<QueueScreen />);
   const label = 'Remove Birthday cake';

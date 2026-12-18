@@ -1,6 +1,7 @@
 /** The real files in assets/test-tv: what every TV plays, and small. */
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import { loadTestMedia } from '../testMedia';
 
 const read = (f: string) => readFileSync(join(__dirname, '..', '..', '..', '..', 'assets', 'test-tv', f));
 
@@ -20,4 +21,42 @@ it('video: H.264 up to level 4.1 + AAC, its index before the pictures, not in fr
   const avc = at('avcC');
   expect([66, 77, 100]).toContain(mp4[avc + 5]);
   expect(mp4[avc + 7]).toBeLessThanOrEqual(41);
+});
+
+/**
+ * expo-asset in an Android release build: a picture (it has a size) is a drawable resource, given back as its bare
+ * name and already "downloaded"; a film or a song is copied into the cache on downloadAsync.
+ */
+jest.mock('expo-asset', () => {
+  class MockAsset {
+    localUri: string | null = null;
+    downloaded = false;
+    file: string;
+    constructor(file: string, picture: boolean) {
+      this.file = file;
+      if (picture) {
+        this.localUri = `assets_testtv_${file}`;
+        this.downloaded = true;
+      }
+    }
+    async downloadAsync() {
+      if (!this.downloaded) this.localUri = `file:///data/cache/ExponentAsset-${this.file}`;
+      this.downloaded = true;
+      return this;
+    }
+  }
+  return {
+    Asset: {
+      fromModule: (m: unknown) => {
+        const name = String((m as { testUri?: string }).testUri ?? m).replace(/.*\//, '');
+        return new MockAsset(name, /\.(jpg|png)$/.test(name));
+      },
+    },
+  };
+});
+
+it('every test file is a real file the phone can serve, the photo too (Q3a-01)', async () => {
+  const media = await loadTestMedia();
+  for (const kind of ['photo', 'video', 'audio'] as const) expect(media[kind].uri).toMatch(/^file:\/\/\/data\/cache\/ExponentAsset-/);
+  expect(media.photo).toMatchObject({ kind: 'photo', mime: 'image/jpeg', uri: 'file:///data/cache/ExponentAsset-photo.jpg' });
 });

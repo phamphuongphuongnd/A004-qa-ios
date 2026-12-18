@@ -109,6 +109,8 @@ const NOT_KEPT = { disabled: true };
 const EDGE = 56;
 /** Points per frame when a row is held at the edge of the list. */
 const SPEED = 9;
+/** dp the finger must have gone toward an edge before the list scrolls there. */
+const ARM = 12;
 interface Carried {
   entry: QueueEntry;
   from: number;
@@ -137,7 +139,7 @@ function Upcoming() {
   const [y] = useState(() => new Animated.Value(0));
   const [carried, setCarried] = useState<Carried | null>(null);
   // What the finger is doing, outside React: it changes many times a second.
-  const hand = useRef({ scroll: 0, head: 0, box: 0, start: 0, top: 0, timer: undefined as ReturnType<typeof setInterval> | undefined, now: null as Carried | null });
+  const hand = useRef({ scroll: 0, head: 0, box: 0, start: 0, top: 0, dy: 0, timer: undefined as ReturnType<typeof setInterval> | undefined, now: null as Carried | null });
   useEffect(() => {
     const h = hand.current;
     return () => clearInterval(h.timer);
@@ -155,6 +157,7 @@ function Upcoming() {
   const lift = useStable((entry: QueueEntry, from: number) => {
     const h = hand.current;
     h.start = h.top = h.head + from * row - h.scroll;
+    h.dy = 0;
     h.now = { entry, from, to: from };
     y.setValue(h.top);
     setOpen(null);
@@ -162,7 +165,9 @@ function Upcoming() {
     clearInterval(h.timer);
     h.timer = setInterval(() => {
       const lowest = h.head + next.length * row - h.box + bottom;
-      const step = h.top < EDGE ? -SPEED : h.top > h.box - bottom - row - EDGE ? SPEED : 0;
+      // Only toward the edge the finger went to: a row lifted where it already lies at an edge (the last ones on screen of
+      // a long queue) ran away down the list while the finger rested, and was let go far below (Q2-03).
+      const step = h.top < EDGE && h.dy < -ARM ? -SPEED : h.top > h.box - bottom - row - EDGE && h.dy > ARM ? SPEED : 0;
       const to = Math.max(0, Math.min(Math.max(0, lowest), h.scroll + step));
       if (!step || to === h.scroll) return;
       h.scroll = to;
@@ -173,6 +178,7 @@ function Upcoming() {
   const carry = useStable((dy: number) => {
     const h = hand.current;
     if (!h.now) return;
+    h.dy = dy;
     // Not under the mini-player or the bar of the phone, where the row in the hand would be out of sight.
     h.top = Math.max(0, Math.min(h.box - bottom - row, h.start + dy));
     settle();

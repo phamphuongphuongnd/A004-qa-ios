@@ -88,7 +88,7 @@ function RemoteHeader({ tab, onName }: { tab: Tab; onName: () => void }) {
 }
 
 function Buttons({ tab, layout, open }: { tab: Tab; layout: NonNullable<Tab['layout']>; open: (s: OpenSheet) => void }) {
-  const { width, height, fontScale } = useLayoutInfo();
+  const { width, height, fontScale, medium } = useLayoutInfo();
   const insets = useSafeAreaInsets();
   const bottom = useBottomSpace('tabs');
   // Header, tabs and note as they are at normal text; measured at once after that.
@@ -139,7 +139,7 @@ function Buttons({ tab, layout, open }: { tab: Tab; layout: NonNullable<Tab['lay
         ) : null}
         {side ? null : tools}
       </View>
-      <View style={[side ? styles.side : styles.stack, { gap: side ? 32 : fit.gap }]}>
+      <View testID="remote-keys" style={[side ? styles.side : [styles.stack, medium && styles.middle], { gap: side ? 32 : fit.gap }]}>
         <View style={[side ? styles.half : styles.padBox, !tab.connected && styles.dim]}>{tab.mode === 'touchpad' ? <Touchpad height={pad} /> : <DPad size={pad} />}</View>
         <View style={side && styles.half}>
           {side ? tools : null}
@@ -219,6 +219,8 @@ const styles = StyleSheet.create({
   tools: { paddingHorizontal: 16, paddingTop: 12 },
   // Short of filling the page, the buttons stand at the bottom, under the thumb (product.md §9.3).
   stack: { flexGrow: 1, justifyContent: 'flex-end', paddingHorizontal: 16, paddingTop: 12 },
+  // A tablet upright is not held by the thumb: the buttons stand in the middle, not under 300 dp of nothing (Q3c-03).
+  middle: { justifyContent: 'center' },
   padBox: { alignItems: 'center' },
   side: { flexGrow: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 32, paddingTop: 12 },
   half: { flex: 1, minWidth: 0, gap: 24, alignItems: 'center' },

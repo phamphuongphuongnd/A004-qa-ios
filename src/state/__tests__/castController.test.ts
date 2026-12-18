@@ -1603,3 +1603,15 @@ it('S-17 subtitles: another choice or timing sends the same film again from the 
   await w.wait(500);
   expect(w.s).toMatchObject({ caption: 'auto', captionOffsetMs: 0 });
 });
+
+it('S-17 subtitles chosen at "Queue finished" go with the film when it is played again (Q3a-02)', async () => {
+  await playing('a', 'video', 20 * SEC);
+  await w.wait(21_000);
+  expect(w.s.status).toBe('finished');
+  w.c.setCaption({ source: 'file', uri: 'content://s.srt', name: 's.srt' });
+  w.c.setCaptionOffset(1000);
+  expect(await w.c.playAgain()).toBe('started');
+  await w.wait(500);
+  expect(w.s).toMatchObject({ status: 'playing', caption: { name: 's.srt' }, captionOffsetMs: 1000 });
+  expect(w.media.requests.at(-1)).toMatchObject({ caption: { name: 's.srt' }, captionOffsetMs: 1000 });
+});

@@ -167,6 +167,10 @@ describe('roku', () => {
     await eventually(() => heard.length === 1);
     expect(heard).toEqual([false]);
   });
+  it('Q3c-02: a Roku that went is noticed within 15 s, as Samsung, LG and Android TV are', () => {
+    const ASK_MS = 3000;
+    expect(2 * LOOK_EVERY_MS + ASK_MS).toBeLessThanOrEqual(15_000);
+  });
   it('another Roku at the same address gets no keys', async () => {
     const { mock, join } = await paired('roku');
     mock.q.serial = 'ANOTHER';

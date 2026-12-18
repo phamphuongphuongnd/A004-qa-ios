@@ -55,6 +55,19 @@ beforeEach(async () => {
 });
 afterAll(() => fake.restart());
 
+it('Q3c-03: a phone keeps the buttons at the bottom, under the thumb; a tablet upright has them in the middle', async () => {
+  await pairWith(FIRE);
+  const placeOf = async (w: (typeof WINDOWS)[number]) => {
+    const d = await show(w);
+    await tell(() => undefined);
+    const place = flat(byId(d.all(), 'remote-keys')!.props.style).justifyContent;
+    await d.unmount();
+    return place;
+  };
+  expect(await placeOf({ width: 360, height: 800, fontScale: 1 })).toBe('flex-end');
+  expect(await placeOf({ width: 800, height: 1280, fontScale: 1 })).toBe('center');
+});
+
 const ALWAYS = ['Up', 'Down', 'Left', 'Right', 'OK', 'Back', 'Home', 'Menu', 'Rewind', 'Play or pause', 'Fast forward'];
 const VOLUME = ['Volume up', 'Volume down', 'Mute'];
 const TOOLS = ['Touchpad', 'Keyboard', 'Apps', 'Numbers'];
