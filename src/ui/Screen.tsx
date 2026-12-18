@@ -30,7 +30,7 @@ export interface ScreenProps {
   tab?: boolean;
   /** A page that keeps the tabs (product.md §4.1 "còn tab"): which one is lit. With the mini-player too. */
   under?: TabRoute;
-  /** Forms and texts: not wider than 640 dp on a tablet. */
+  /** Lists of rows, forms and texts: not wider than 640 dp on a tablet, in the middle. Not for grids, S-12 and S-23. */
   narrow?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
   testID?: string;

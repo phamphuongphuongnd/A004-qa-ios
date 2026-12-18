@@ -71,7 +71,15 @@ class TVBeamNetModule : Module() {
         }
       }
     }
-    Function("ssdpStop") { id: Int -> searches[id]?.stop() ?: run { early.add("ssdp$id"); Unit } }
+    Function("ssdpStop") { id: Int ->
+      if (searches[id]?.stop() == null) {
+        early.add("ssdp$id")
+        // The search may have come up between the two looks, after it had already looked at `early`: a stop lost here would
+        // leave it running, and the multicast lock held, until the process dies.
+        searches[id]?.stop()
+      }
+      Unit
+    }
 
     AsyncFunction("mdnsBrowse") { id: Int, type: String, promise: Promise ->
       multicast.acquire()
@@ -86,9 +94,17 @@ class TVBeamNetModule : Module() {
         },
       )
       browses[id] = browse
-      if (early.remove("mdns$id")) browse.stop() else browse.start()
+      if (early.remove("mdns$id")) browse.stop()
+      // A start that throws never calls `onEnd`: without this the lock taken above would stay held until the process dies.
+      else try { browse.start() } catch (e: Exception) { browse.fail() }
     }
-    Function("mdnsStop") { id: Int -> browses[id]?.stop() ?: run { early.add("mdns$id"); Unit } }
+    Function("mdnsStop") { id: Int ->
+      if (browses[id]?.stop() == null) {
+        early.add("mdns$id")
+        browses[id]?.stop()
+      }
+      Unit
+    }
 
     /** Bytes: HTTP status (2 bytes, big-endian) then the body. The deadline for the whole exchange is kept in JS. */
     AsyncFunction("http") { id: Int, method: String, url: String, headers: Map<String, String>, body: String?, timeoutMs: Int, promise: Promise ->

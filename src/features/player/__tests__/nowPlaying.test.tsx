@@ -11,7 +11,7 @@ import type { MediaItem } from '@/media/types';
 import { createQueue } from '@/queue/queue';
 import { noHost, noMedia, noMusic, noNetwork, noServer } from '@/startup/spares';
 import { cast, initCast, systemClock, type CastSnapshot, type Problem } from '@/state';
-import { byId, byLabel, draw, flat, tap, textOf, type Node } from '@/ui/testing';
+import { byId, byLabel, draw, flat, nodesOf, tap, textOf, type Node } from '@/ui/testing';
 import { hideToast, toasts } from '@/ui/toasts';
 import { closeTvPicker } from '@/ui/tvPicker';
 
@@ -145,8 +145,9 @@ it('no TV: the header says so, no volume, no "Stop casting"', async () => {
   const all = (await draw(<NowPlaying />)).all();
   expect(said(all)).toContain('Not connected');
   expect(said(all)).not.toContain('Casting to');
-  expect(byLabel(all, 'Stop casting')).toBeUndefined();
-  expect(byLabel(all, 'TV volume')).toBeUndefined();
+  // The places stay (nothing moves when the TV goes and comes back), empty and out of reach of fingers and screen readers.
+  const hiddenWith = (label: string) => all.some((n) => n.props.importantForAccessibility === 'no-hide-descendants' && nodesOf(n).some((m) => m.props.accessibilityLabel === label));
+  expect([hiddenWith('Stop casting'), hiddenWith('TV volume')]).toEqual([true, true]);
   expect(off(all, 'Queue')).toBe(false);
   await tap(byLabel(all, 'Sleep timer'));
   expect(toasts.get()?.message).toBe('Not connected');
@@ -245,6 +246,19 @@ it('Rotate and Speed of a slideshow', async () => {
   expect(speed).toHaveBeenCalledWith(15);
 });
 
+it('Manual: the button says so, Next stays on at the last photo, and Speed offers it', async () => {
+  await set({ queue: { ...queueOf(PHOTO, { ...PHOTO, key: 'p2' }), index: 1 }, photoSeconds: 0, status: 'playing' });
+  const speed = jest.spyOn(cast(), 'setPhotoSeconds').mockReturnValue();
+  quickSheets();
+  const d = await draw(<NowPlaying />);
+  expect([!!byLabel(d.all(), 'Manual'), !!byLabel(d.all(), '5 s each'), off(d.all(), 'Next')]).toEqual([true, false, false]);
+  await set({ photoSeconds: 5 });
+  expect(off(d.all(), 'Next')).toBe(true);
+  await tap(byId(d.all(), 'speed'));
+  await tap(byLabel(d.all(), 'Manual'));
+  expect(speed).toHaveBeenCalledWith(0);
+});
+
 it('the menu: Details, Add to playlist, Rotate video with its reason, Test my TV', async () => {
   quickSheets();
   const d = await draw(<NowPlaying />);
@@ -301,4 +315,15 @@ it('words: the server is the first part of the folder', () => {
   expect(serverOf(FILM)).toBe('Home NAS');
   expect(problemWords(problem('E-07', { item: { ...FILM, folder: undefined } }), true)?.title).toBe('Server offline');
   expect(problemWords(problem('takenOver'), true)).toBeNull();
+});
+
+it('a song whose cover cannot be loaded: the note stands in the frame, not an empty box', async () => {
+  const song = { ...SONG, thumbUri: 'content://media/external/audio/albumart/7' };
+  await set({ queue: queueOf(song) });
+  const d = await draw(<NowPlaying />);
+  const pictures = () => d.all().filter((n) => n.type === 'ViewManagerAdapter_ExpoImage' && n.props.recyclingKey === 'song');
+  expect(pictures()).toHaveLength(1);
+  await act(async () => pictures()[0]!.props.onError({ nativeEvent: { error: 'gone' } }));
+  expect(pictures()).toHaveLength(0);
+  expect(byId(d.all(), 'art')).toBeDefined();
 });

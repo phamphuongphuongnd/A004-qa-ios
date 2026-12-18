@@ -14,6 +14,7 @@ import { IS_ANDROID } from '@/ui/platform';
 import { SortLine, SortRow, type RowActions } from './SortRow';
 import type { LostItems } from './useLost';
 
+const NOT_KEPT = { disabled: true };
 const EDGE = 56;
 /** Points per frame when a row is held at the edge of the list. */
 const SPEED = 9;
@@ -77,7 +78,7 @@ export function SortList({ entries, lost, playing, header, onOpen, onMenu, onRem
     clearInterval(h.timer);
     h.timer = setInterval(() => {
       const lowest = h.head + entries.length * row - h.box + bottom;
-      const step = h.top < EDGE ? -SPEED : h.top > h.box - row - EDGE ? SPEED : 0;
+      const step = h.top < EDGE ? -SPEED : h.top > h.box - bottom - row - EDGE ? SPEED : 0;
       const to = Math.max(0, Math.min(Math.max(0, lowest), h.scroll + step));
       if (!step || to === h.scroll) return;
       h.scroll = to;
@@ -88,7 +89,8 @@ export function SortList({ entries, lost, playing, header, onOpen, onMenu, onRem
   const carry = useStable((dy: number) => {
     const h = hand.current;
     if (!h.now) return;
-    h.top = Math.max(0, Math.min(h.box - row, h.start + dy));
+    // Not under the mini-player or the bar of the phone, where the row in the hand would be out of sight.
+    h.top = Math.max(0, Math.min(h.box - bottom - row, h.start + dy));
     settle();
   });
   const drop = useStable(() => {
@@ -116,6 +118,8 @@ export function SortList({ entries, lost, playing, header, onOpen, onMenu, onRem
         extraData={[open, carried, row, lost, playing]}
         keyExtractor={(e) => e.id}
         scrollEnabled={!carried}
+        // Else the list runs after the row at its top when that one is carried away.
+        maintainVisibleContentPosition={NOT_KEPT}
         scrollEventThrottle={16}
         onScroll={(e) => {
           if (!hand.current.now) hand.current.scroll = e.nativeEvent.contentOffset.y;

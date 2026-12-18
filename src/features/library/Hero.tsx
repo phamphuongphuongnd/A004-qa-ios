@@ -1,33 +1,20 @@
 /** Top of an album, artist or folder: big cover with the name on it, then the two buttons. */
 import { Image } from 'expo-image';
-import { useId } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { t } from '@/i18n';
-import { Button, Icon, Txt, useColors, useLayoutInfo, type IconName } from '@/ui';
+import { Button, Icon, Shade, Txt, useColors, useLayoutInfo, type IconName } from '@/ui';
 
 import { castList } from './actions';
 import type { ListLoader } from './listLoader';
 import { useBusy } from './useBusy';
 
 /** From clear to dark, so that white words can be read on a bright photo. */
-function Shade() {
-  const id = `hero${useId().replace(/\W/g, '')}`;
-  const { black } = useColors();
-  return (
-    <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
-      <Defs>
-        <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-          <Stop offset={0.3} stopColor={black} stopOpacity={0} />
-          <Stop offset={0.62} stopColor={black} stopOpacity={0.5} />
-          <Stop offset={1} stopColor={black} stopOpacity={0.72} />
-        </LinearGradient>
-      </Defs>
-      <Rect width="100%" height="100%" fill={`url(#${id})`} />
-    </Svg>
-  );
-}
+const HERO_SHADE = [
+  [0.3, 0],
+  [0.62, 0.5],
+  [1, 0.72],
+] as const;
 
 export function Hero({ uri, icon, title, sub }: { uri?: string; icon: IconName; title: string; sub: string }) {
   const c = useColors();
@@ -36,7 +23,7 @@ export function Hero({ uri, icon, title, sub }: { uri?: string; icon: IconName; 
       {uri ? (
         <>
           <Image source={{ uri }} contentFit="cover" accessible={false} style={StyleSheet.absoluteFill} />
-          <Shade />
+          <Shade color={c.black} stops={HERO_SHADE} />
         </>
       ) : (
         <View style={styles.icon}>

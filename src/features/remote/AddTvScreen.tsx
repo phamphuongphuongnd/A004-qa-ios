@@ -172,12 +172,17 @@ function Allow({ endsAt }: { endsAt: number }) {
   );
 }
 
-/** The TV beside the phone: what to look for on it. Never a sample code, someone would type it. */
-function TvArt({ children }: { children: ReactNode }) {
+/** Only drawn: a picture of the TV with six marks, not a code of anyone's TV. */
+const SAMPLE_CODE = 'K7M2Q9';
+
+/** The TV beside the phone: what to look for on it. `screen` = a coloured picture inside the dark frame. */
+function TvArt({ children, screen }: { children: ReactNode; screen?: string }) {
   const c = useColors();
   return (
     <View style={styles.art} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-      <View style={[styles.tv, { backgroundColor: c.player, boxShadow: SHADOW.card }]}>{children}</View>
+      <View style={[styles.tv, { backgroundColor: c.player, boxShadow: SHADOW.card }, screen ? styles.framed : null]}>
+        {screen ? <View style={[styles.picture, { backgroundColor: screen }]}>{children}</View> : children}
+      </View>
       <View style={[styles.stand, { backgroundColor: c.grab }]} />
     </View>
   );
@@ -194,15 +199,24 @@ function CodeStep({ view, header }: { view: Extract<PairingView, { step: 'code' 
   return (
     <Screen scroll narrow header={header} footer={<Footer><Button full label={t('remote:s24.pair')} busy={view.checking} onPress={go} /></Footer>}>
       <View style={styles.body}>
-        <TvArt>
-          {code.boxes.map((_, i) => (
-            <View key={i} style={[styles.dot, { backgroundColor: c.onPlayer }]} />
-          ))}
-        </TvArt>
+        {/* Letters and numbers (Android TV): the TV shows them on a green picture, as in S-24. Digits only: four dots. */}
+        {view.digitsOnly ? (
+          <TvArt>
+            {code.boxes.map((_, i) => (
+              <View key={i} style={[styles.dot, { backgroundColor: c.onPlayer }]} />
+            ))}
+          </TvArt>
+        ) : (
+          <TvArt screen={c.accent}>
+            <Txt kind="titleLg" heading={false} style={[styles.sample, { color: c.onPlayer }]}>
+              {SAMPLE_CODE}
+            </Txt>
+          </TvArt>
+        )}
         <Txt kind="display" style={styles.codeTitle}>
           {t('remote:s24.code.title')}
         </Txt>
-        <Txt color={red ? 'error' : 'ink2'} accessibilityLiveRegion="polite">{code.hint}</Txt>
+        <Txt color={code.incomplete ? 'error' : 'ink2'} accessibilityLiveRegion="polite">{code.hint}</Txt>
         <View style={styles.boxes}>
           {code.boxes.map((ch, i) => (
             <View
@@ -251,10 +265,14 @@ const styles = StyleSheet.create({
   stand: { width: 70, height: 10, borderBottomLeftRadius: 8, borderBottomRightRadius: 8 },
   answer: { borderRadius: 14, paddingHorizontal: 14, paddingVertical: 6 },
   dot: { width: 14, height: 14, borderRadius: 7 },
+  framed: { padding: 7 },
+  picture: { flex: 1, alignSelf: 'stretch', borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  sample: { letterSpacing: 6, fontWeight: '800' },
   codeTitle: { marginTop: 12 },
   boxes: { flexDirection: 'row', justifyContent: 'center', gap: 8, paddingTop: 20 },
   // Six of them on 320 dp: they get narrower, never a second line.
   codeBox: { flexBasis: 44, flexShrink: 1, minWidth: 0, minHeight: 56, borderRadius: 12, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  field: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, opacity: 0.02, color: 'transparent' },
+  // Android draws the letters all the same, faintly beside the boxes: too small to be seen.
+  field: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, opacity: 0.02, color: 'transparent', fontSize: 1 },
 });
 

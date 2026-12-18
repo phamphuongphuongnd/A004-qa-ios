@@ -2,12 +2,13 @@
 import { act } from 'react';
 
 import { addToPlaylist, createPlaylist, db, deletePlaylist, getPlaylist, listPlaylistItems, listPlaylists, setSettings } from '@/db';
+import { lastList } from '@/features/library/testing/flashList';
 import { checkRules, noTv, quickSheets, setCast, settle, startController, TV, WINDOWS, words } from '@/features/library/testing/screen';
 import { viewingNow } from '@/features/library/viewing';
 import type { MediaItem } from '@/media/types';
 import { SourceError } from '@/net/sourceError';
 import { cast } from '@/state';
-import { byId, byLabel, draw, tap, type Node } from '@/ui/testing';
+import { byId, byLabel, draw, flat, realViewsAround, tap, type Node } from '@/ui/testing';
 import { hideToast, toasts } from '@/ui/toasts';
 
 import { PlaylistScreen } from '../PlaylistScreen';
@@ -45,7 +46,7 @@ jest.mock('@/db', () => {
   return module_;
 });
 jest.mock('@/sources/library', () => ({ libraryAccess: async () => 'all' }));
-jest.mock('@/sources/files', () => ({ itemStillOpens: (i: MediaItem) => mockOpens(i) }));
+jest.mock('@/sources/files', () => ({ itemStillOpens: (i: MediaItem) => mockOpens(i), itemStillKnown: async () => 'unknown' }));
 jest.mock('@/sources/mediaServer', () => ({ mediaServers: { open: () => mockServer() } }));
 jest.mock('@/sources/smb', () => ({ smb: {} }));
 jest.mock('@/media/probe', () => ({ probeMedia: async () => null }));
@@ -182,8 +183,12 @@ it('held, it comes loose with a tick and is carried to another place; let go whe
   const d = await show();
   const box = d.all().find((n) => n.props.onLayout && n.children?.some((c) => typeof c !== 'string' && c.props.testID === 'entries'))!;
   await act(async () => box.props.onLayout({ nativeEvent: { layout: { height: 600 } } }));
+  const around = (all = d.all()) => realViewsAround(all, all.find((n) => n.props.gesture));
+  const before = around();
   await fire(d.all(), 0, 'carry', 'onActivate');
   expect(byId(d.all(), 'carried')).toBeTruthy();
+  expect(around()).toEqual(before);
+  expect(lastList.props?.maintainVisibleContentPosition?.disabled).toBe(true);
   expect(mockTick.mock.calls).toEqual([['long']]);
   await fire(d.all(), 0, 'carry', 'onUpdate', { translationY: 130 });
   await fire(d.all(), 0, 'carry', 'onFinalize');
@@ -197,6 +202,21 @@ it('held, it comes loose with a tick and is carried to another place; let go whe
   expect(getPlaylist(db, mockId)!.updatedAt).toBe(updatedAt);
   expect(mockTick).toHaveBeenCalledTimes(1);
   setSettings(db, { vibrateOnTap: true });
+  await d.unmount();
+});
+
+it('carried to the bottom it stays in sight, above the mini-player', async () => {
+  make();
+  const d = await show();
+  const box = d.all().find((n) => n.props.onLayout && n.children?.some((c) => typeof c !== 'string' && c.props.testID === 'entries'))!;
+  await act(async () => box.props.onLayout({ nativeEvent: { layout: { height: 600 } } }));
+  await fire(d.all(), 0, 'carry', 'onActivate');
+  await fire(d.all(), 0, 'carry', 'onUpdate', { translationY: 5000 });
+  const { height, transform } = flat(byId(d.all(), 'carried')!.props.style);
+  const bottom = flat(lastList.props!.contentContainerStyle).paddingBottom as number;
+  expect(bottom).toBeGreaterThan(0);
+  expect(transform[0].translateY + height).toBe(600 - bottom);
+  await fire(d.all(), 0, 'carry', 'onFinalize');
   await d.unmount();
 });
 

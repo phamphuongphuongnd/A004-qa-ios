@@ -66,3 +66,47 @@ it('Stop casting is over for the user at once, however long the TV takes', async
   await done;
   expect(problems).toEqual([]);
 });
+
+describe('the app stopped in the background while the TV went off and on (L-05, A13 + Kodi 18/12)', () => {
+  /** Android stops the app's JS: the clock goes on, no timer fires, nothing is asked. */
+  const away = (ms: number) => jest.setSystemTime(Date.now() + ms);
+  const sent = (log: string[]) => log.filter((l) => /^(SetAVTransportURI|Play)\b/.test(l));
+  async function slideshow() {
+    const s = await start();
+    s.c.startSlideshow(list('p1 p2 p3', 'photo'), { seconds: 5, shuffle: false, repeat: true, startIndex: 0 });
+    for (let i = 0; i < 8; i++) {
+      await tick(1_000);
+      for (const url of s.w.server.files) s.w.server.read(url); // the TV reads every photo it gets
+    }
+    expect(s.c.getSnapshot()).toMatchObject({ phase: 'connected', status: 'playing', problem: null });
+    return s;
+  }
+
+  it('off 99 s and on again before the app comes back: E-04 at once, nothing sent to it, the notification goes', async () => {
+    const { w, lab, c } = await slideshow();
+    away(99_000);
+    const fresh = lab.addTv(); // Kodi started again: nothing on it
+    await tick(5_000);
+    expect(c.getSnapshot()).toMatchObject({ phase: 'disconnected', problem: { code: 'E-04' } });
+    expect(sent(fresh.log)).toEqual([]);
+    expect(w.host.on).toBe(false);
+  });
+
+  it('still off when the app comes back: E-04 within 15 s, nothing sent', async () => {
+    const { w, lab, c } = await slideshow();
+    lab.down.set('192.168.1.50:2047', 'refused');
+    away(99_000);
+    await tick(16_000);
+    expect(c.getSnapshot()).toMatchObject({ phase: 'disconnected', problem: { code: 'E-04' } });
+    expect(w.host.on).toBe(false);
+  });
+
+  it('the TV was there all the time: the slideshow goes on, no E-04', async () => {
+    const { tv, c } = await slideshow();
+    const before = sent(tv.log).length;
+    away(3 * 60_000);
+    for (let i = 0; i < 8; i++) await tick(1_000);
+    expect(c.getSnapshot()).toMatchObject({ phase: 'connected', problem: null });
+    expect(sent(tv.log).length).toBeGreaterThan(before);
+  });
+});

@@ -103,11 +103,11 @@ interface TextStyleToken {
   /** Where it stops growing with the phone's text size. Only titles, which are big already, and words on a small picture. */
   maxScale?: number;
 }
-/** Names as in tokens.json. `question` = the big questions of "Test my TV", read at arm's length. */
+/** Lines are at least 1.3 × the size: Figtree is 1.2 high, and a tail of g, j, p, q, y needs the rest (lineHeight.test.ts). Names as in tokens.json. `question` = the big questions of "Test my TV", read at arm's length. */
 export const TYPE = {
-  display: { fontSize: 28, lineHeight: 34, weight: 700, letterSpacing: -0.4, maxScale: 1.5 },
-  question: { fontSize: 30, lineHeight: 36, weight: 700, letterSpacing: -0.4, maxScale: 1.5 },
-  titleLg: { fontSize: 22, lineHeight: 28, weight: 700, letterSpacing: -0.2, maxScale: 1.6 },
+  display: { fontSize: 28, lineHeight: 37, weight: 700, letterSpacing: -0.4, maxScale: 1.5 },
+  question: { fontSize: 30, lineHeight: 39, weight: 700, letterSpacing: -0.4, maxScale: 1.5 },
+  titleLg: { fontSize: 22, lineHeight: 29, weight: 700, letterSpacing: -0.2, maxScale: 1.6 },
   title: { fontSize: 18, lineHeight: 24, weight: 600, maxScale: 1.8 },
   bodyLg: { fontSize: 16, lineHeight: 24, weight: 400 },
   button: { fontSize: 16, lineHeight: 22, weight: 600 },
@@ -142,4 +142,10 @@ export const FONT_FILES: Record<Weight, { file: string; postScript: string }> = 
   500: { file: 'Figtree_500Medium', postScript: 'Figtree-Medium' },
   600: { file: 'Figtree_600SemiBold', postScript: 'Figtree-SemiBold' },
   700: { file: 'Figtree_700Bold', postScript: 'Figtree-Bold' },
+};
+
+/** A colour of the palette (`#RRGGBB`) with an opacity: for the shade over pictures. */
+export const withOpacity = (hex: string, alpha: number): string => {
+  const n = Number.parseInt(hex.slice(1, 7), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 };

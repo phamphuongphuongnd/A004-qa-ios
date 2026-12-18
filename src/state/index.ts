@@ -6,7 +6,7 @@ export { createMusicPlayer } from './musicPlayer';
 export { listTvs } from './tvList';
 export type { TvLine } from './tvList';
 export { checkForTv } from './rules';
-export { playerView, showsPause } from './view';
+export { canGoNext, playerView, showsPause } from './view';
 export type { PlayerView } from './view';
 export { MediaError } from './ports';
 export type { CaptionChoice, CastDeps, Clock, MediaErrorCode, MediaPreparer, MusicPlayer, MusicState, PreparedMedia, PrepareRequest } from './ports';

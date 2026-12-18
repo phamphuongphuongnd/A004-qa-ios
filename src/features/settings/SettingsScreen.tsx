@@ -15,7 +15,7 @@ export function SettingsScreen() {
   const close = () => setSheet(null);
   return (
     <>
-      <Screen tab scroll header={<TabHeader title={t('tabs.settings')} tv={false} />}>
+      <Screen tab scroll narrow header={<TabHeader title={t('tabs.settings')} tv={false} />}>
         <Overline title={t('settings:s26.casting')} />
         <Group inset={58}>
           <SettingRow icon="image" title={t('settings:s26.photoQuality')} value={p.shown.photoQuality} onPress={() => setSheet('quality')} testID="photo-quality" />

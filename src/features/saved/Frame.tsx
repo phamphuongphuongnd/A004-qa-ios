@@ -15,8 +15,10 @@ interface FrameProps {
   /** While choosing several: in place of the title and of the tabs. */
   head?: ReactElement;
   footer?: ReactElement;
+  /** A list of rows, not a grid. */
+  narrow?: boolean;
 }
-export function Frame({ children, head, footer }: FrameProps) {
+export function Frame({ children, head, footer, narrow }: FrameProps) {
   const { view, pick } = useContext(SavedViewContext);
   const { stacked, height } = useLayoutInfo();
   const scrolls = stacked || height < 480;
@@ -24,6 +26,7 @@ export function Frame({ children, head, footer }: FrameProps) {
   return (
     <Screen
       tab
+      narrow={narrow}
       testID="saved"
       footer={footer}
       header={

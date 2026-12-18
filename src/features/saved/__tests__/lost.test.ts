@@ -6,7 +6,7 @@ import { findLost, type Lost, type LostDeps } from '../lost';
 import { playable, recentLines } from '../saved';
 
 jest.mock('@/db', () => ({ db: {}, getNetworkFolder: () => null }));
-jest.mock('@/sources/files', () => ({ itemStillOpens: jest.fn() }));
+jest.mock('@/sources/files', () => ({ itemStillOpens: jest.fn(), itemStillKnown: jest.fn() }));
 jest.mock('@/sources/library', () => ({ libraryAccess: jest.fn() }));
 jest.mock('@/sources/mediaServer', () => ({ mediaServers: {} }));
 jest.mock('@/sources/smb', () => ({ smb: {} }));
@@ -23,6 +23,7 @@ const world = (more: Partial<LostDeps> = {}) => {
   const deps = {
     access: jest.fn(async () => 'all' as const),
     opens: jest.fn(async () => 'yes' as const),
+    known: jest.fn(async () => 'unknown' as const),
     folder: (id: string) => ({ id, name: 'NAS', host: '10.0.0.9', share: 'media', path: 'Films', userName: null }),
     smb: { list: jest.fn(async () => ({ folders: [], items: [] as MediaItem[] })) },
     servers: { open: jest.fn(async () => ({ refresh: async (i: MediaItem) => i })) },
@@ -50,10 +51,13 @@ it('music has its own permission', async () => {
   const deps = world({ access: async (k: string) => (k === 'audio' ? 'blocked' : 'all'), opens: async () => 'gone' } as never);
   expect(await look([phone('song', { kind: 'audio' }), phone('film', { kind: 'video' })], deps)).toEqual({ 'library:film': 'gone' });
 });
-it('never opens what would be downloaded: iPhone photos, Google Drive', async () => {
-  const deps = world();
-  const far = [phone('i', { uri: 'ph://ABC' }), phone('d', { source: 'files', uri: 'content://com.google.android.apps.docs.storage/document/1' })];
-  expect(await look([...far, phone('f', { source: 'files', uri: 'content://com.android.externalstorage.documents/document/1' })], deps)).toEqual({ 'library:f': null });
+it('never opens what would be downloaded (iPhone photos, Google Drive): only asks whether it is known', async () => {
+  const opens = jest.fn(async () => 'yes' as const);
+  const known = jest.fn(async (i: MediaItem) => (i.name === 'deleted' ? 'gone' : i.name === 'there' ? 'yes' : 'unknown'));
+  const far = [phone('deleted', { uri: 'ph://A' }), phone('there', { uri: 'ph://B' }), phone('drive', { source: 'files', uri: 'content://com.google.android.apps.docs.storage/document/1' })];
+  const near = phone('near', { source: 'files', uri: 'content://com.android.externalstorage.documents/document/1' });
+  expect(await look([...far, near], world({ opens, known } as never))).toEqual({ 'library:deleted': 'gone', 'library:there': null, 'library:drive': null, 'library:near': null });
+  expect(opens.mock.calls).toEqual([[near]]);
 });
 
 it('network folder: one listing per folder; a missing file is gone', async () => {

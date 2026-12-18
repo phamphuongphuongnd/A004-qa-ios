@@ -21,6 +21,9 @@ export interface ZoomPhotoProps {
   onError: () => void;
 }
 
+/** A finger that moved further than this (dp) is turning the page or dragging, not tapping. */
+const TAP_MOVE = 12;
+
 /** Full detail up to here: 24 megapixels are ~100 MB of memory. */
 const SHARP_MAX = 24_000_000;
 
@@ -60,8 +63,8 @@ export function ZoomPhoto({ item, uri, size, front, onTap, onZoomed, onLoad, onE
     onActivate: () => void (start.current = zoom.current),
     onUpdate: (e) => put(within({ ...zoom.current, x: start.current.x + e.translationX, y: start.current.y + e.translationY }, size, fitted(size, photo))),
   });
-  const twice = useTapGesture({ runOnJS: true, numberOfTaps: 2, maxDelay: 250, onActivate: (e) => settle(zoomed ? FIT : zoomAt(FIT, CLOSER, { x: e.x, y: e.y }, size)) });
-  const once = useTapGesture({ runOnJS: true, onActivate: onTap });
+  const twice = useTapGesture({ runOnJS: true, numberOfTaps: 2, maxDelay: 250, maxDistance: TAP_MOVE, onActivate: (e) => settle(zoomed ? FIT : zoomAt(FIT, CLOSER, { x: e.x, y: e.y }, size)) });
+  const once = useTapGesture({ runOnJS: true, maxDistance: TAP_MOVE, onActivate: onTap });
   const gesture = useSimultaneousGestures(pinch, pan, useExclusiveGestures(twice, once));
 
   const pixels = (photo.width ?? 0) * (photo.height ?? 0);

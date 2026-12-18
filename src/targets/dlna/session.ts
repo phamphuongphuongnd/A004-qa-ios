@@ -109,6 +109,13 @@ export class DlnaSession implements TargetSession {
   /** Wall clock of the last question to the TV, and of the last time the app woke up. */
   private lastAttemptAt: number;
   private wokeAt: number;
+  /** Wall clock of the last answer from the TV. */
+  private heardAt: number;
+  /**
+   * Android stopped the app's JS (background) or the phone slept for longer than `LOST_MS` since the TV last answered: the
+   * TV may have been off meanwhile and back on. What was on it then is checked before anything is sent (`checkAfterGap`).
+   */
+  private unattended: { playing: Playing | null } | null = null;
   private readonly now: () => number;
   private readonly clock: AwakeClock;
   private searchedAt = 0;
@@ -134,8 +141,11 @@ export class DlnaSession implements TargetSession {
     private readonly deps: SessionDeps,
   ) {
     this.now = deps.now ?? Date.now;
-    this.lastAttemptAt = this.wokeAt = this.now();
-    this.clock = new AwakeClock(this.now, () => (this.wokeAt = this.now()));
+    this.lastAttemptAt = this.wokeAt = this.heardAt = this.now();
+    this.clock = new AwakeClock(this.now, () => {
+      this.wokeAt = this.now();
+      if (this.wokeAt - this.heardAt > LOST_MS) this.unattended = { playing: this.playing };
+    });
     const takes = (type: string) =>
       info.sink.length === 0 || info.sink.some((p) => p.mime === '*' || p.mime.startsWith(`${type}/`) || p.mime.startsWith('*/'));
     this.seekUnits = info.seekUnits;
@@ -729,6 +739,7 @@ export class DlnaSession implements TargetSession {
   }
 
   private onAlive(): void {
+    this.heardAt = this.now();
     if (this.silentSince === null || this.closed) return;
     this.silentSince = null;
     clearTimeout(this.lostTimer);
@@ -765,10 +776,44 @@ export class DlnaSession implements TargetSession {
 
   /** One request at a time: cheap TVs drop or mix up commands that overlap. */
   private run<T>(job: () => Promise<T>): Promise<T> {
+    this.clock.awake(); // a gap is noticed before anything goes out
     this.queued++;
-    const result = this.queue.then(job).finally(() => this.queued--);
+    const result = this.queue
+      .then(() => this.checkAfterGap())
+      .then(job)
+      .finally(() => this.queued--);
     this.queue = result.catch(() => {});
     return result;
+  }
+
+  /**
+   * The first thing sent after a gap (see `unattended`): does the TV still have our item? A TV that was turned off and on
+   * meanwhile has nothing, or something else: the session ends as lost (E-04) and the job is not sent. Nothing goes to a
+   * TV the person has not chosen again (A13 + Kodi 18/12: the photo of before came back by itself).
+   */
+  private async checkAfterGap(): Promise<void> {
+    const gap = this.unattended;
+    if (!gap || this.closed) return;
+    this.unattended = null;
+    const p = gap.playing && !gap.playing.done ? gap.playing : null;
+    this.lastAttemptAt = this.now();
+    try {
+      const t = await this.renderer.transport();
+      const where = p ? await this.renderer.position().catch(ignoreFaults) : undefined;
+      this.onAlive();
+      if (!p) return;
+      const stopped = t.state === 'STOPPED' || t.state === 'NO_MEDIA_PRESENT';
+      const film = p.request.item.kind !== 'photo';
+      const atEnd = film && p.durationMs !== undefined && p.position.running && p.position.ms + (this.now() - p.position.at) >= p.durationMs - END_MARGIN_MS;
+      if (t.state === 'NO_MEDIA_PRESENT' || (stopped && !atEnd && (where?.uri ?? '') !== p.request.url)) {
+        this.close('lost');
+        throw new TargetError('unreachable', 'the TV lost our item while the app was stopped');
+      }
+    } catch (e) {
+      if (isSilence(e) && this.silentSince === null) this.onSilence(this.clock.awake() - (LOST_MS - AFTER_GAP_MS));
+      if (isSilence(e) || e instanceof TargetError) throw e;
+      if (isFault(e)) this.onAlive();
+    }
   }
 
   private async command(job: () => Promise<unknown>): Promise<void> {
@@ -806,6 +851,9 @@ export class DlnaSession implements TargetSession {
     this.set({});
   }
 }
+
+/** After a gap, a TV that does not answer has this long to come back, not the whole `LOST_MS` again (Wi-Fi waking up). */
+const AFTER_GAP_MS = 15_000;
 
 function ignoreFaults(e: unknown): undefined {
   if (!isFault(e)) throw e;

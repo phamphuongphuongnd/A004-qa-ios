@@ -127,6 +127,16 @@ it('"Choose file…": read first; a bad one is told and not sent; a good one sta
   expect(button('a.srt')).toBeTruthy();
 });
 
+it('the preview shows the mockup\'s sample line, and "Choose file…" is a button that looks like an action', async () => {
+  mockSnap.caption = { source: 'embedded', index: 0 };
+  mockSnap.profile = profile(track(0, { language: 'eng' }));
+  await show();
+  expect(words()).toContain('Look, the tide is coming in!');
+  const choose = d.all().find((n) => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === 'Choose file…');
+  expect(choose).toBeTruthy();
+  expect(choose?.props.accessibilityState?.checked).toBeUndefined();
+});
+
 it('timing: many presses are sent once; closed early, the last one still counts', async () => {
   mockSnap.profile = profile(track(1, { language: 'en' }));
   await show();

@@ -158,7 +158,7 @@ function NetworkNote() {
 function SeeAll({ group, search, onBack }: { group: Group; search: string; onBack: () => void }) {
   const title = t(group === 'albums' ? 'library:s02.segments.albums' : `library:s02.chips.${group}`);
   return (
-    <Screen testID="see-all" header={<TopBar title={title} sub={`“${search}”`} onBack={onBack} />}>
+    <Screen narrow={group === 'music' || group === 'videos'} testID="see-all" header={<TopBar title={title} sub={`“${search}”`} onBack={onBack} />}>
       {group === 'albums' ? <AllAlbums search={search} /> : <AllItems kind={KIND[group]} search={search} />}
     </Screen>
   );

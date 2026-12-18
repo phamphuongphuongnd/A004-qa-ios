@@ -28,6 +28,7 @@ export function MusicPicker() {
   };
   return (
     <Screen
+      narrow
       header={<TopBar title={t('player:s15.chooseMusic')} sub={chosen?.items.length ? musicName(chosen) : undefined} />}
       footer={
         <Footer line>

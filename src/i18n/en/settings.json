@@ -24,6 +24,7 @@
     },
     "defaultTime": "Default time per photo",
     "seconds": "{{seconds}} s",
+    "manual": "Manual",
     "warnFormats": "Warn about formats",
     "volumeButtons": "Volume buttons control TV",
     "remote": "Remote",

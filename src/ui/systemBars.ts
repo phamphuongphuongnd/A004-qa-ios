@@ -1,6 +1,8 @@
 import { requireOptionalNativeModule } from 'expo';
 import { useEffect, useState } from 'react';
-import { AppState, Platform } from 'react-native';
+import { AppState } from 'react-native';
+
+import { IS_ANDROID } from './platform';
 
 /**
  * Android: status bar icons and navigation buttons follow the app's theme, also on the windows of sheets and dialogs.
@@ -13,7 +15,7 @@ const native = requireOptionalNativeModule<{ setBarsLight(light: boolean): Promi
 const wanted: { dark: boolean }[] = [];
 function apply() {
   const now = wanted.at(-1);
-  if (now && Platform.OS === 'android') void native?.setBarsLight(!now.dark).catch((e: unknown) => console.warn('[system-bars]', e));
+  if (now && IS_ANDROID) void native?.setBarsLight(!now.dark).catch((e: unknown) => console.warn('[system-bars]', e));
 }
 
 export function useSystemBarsStyle(dark: boolean) {

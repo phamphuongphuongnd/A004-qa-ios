@@ -70,7 +70,7 @@ export function Folder() {
     return <Entries list={list} state={state} onOpen={(f) => open(place, [...steps, { id: f.id, name: f.name }])} />;
   };
   return (
-    <Screen under="index" testID="network-folder" header={<><TopBar title="" right={<TvButton />} />{crumbs}</>}>
+    <Screen narrow under="index" testID="network-folder" header={<><TopBar title="" right={<TvButton />} />{crumbs}</>}>
       {body()}
     </Screen>
   );
@@ -126,7 +126,7 @@ function Entries({ list, state, onOpen }: { list: FolderList; state: FolderState
         ListHeaderComponent={
           items.length ? (
             <View style={styles.all}>
-              <Button full kind="secondary" icon="tv" label={t('actions.castAll')} busy={busy === 'all'} onPress={() => run('all', () => castList(list))} />
+              <Button full align="start" kind="secondary" icon="tv" label={t('actions.castAll')} busy={busy === 'all'} onPress={() => run('all', () => castList(list))} />
             </View>
           ) : null
         }

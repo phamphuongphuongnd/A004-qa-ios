@@ -38,6 +38,9 @@ class MdnsBrowse(
     runCatching { nsd.stopServiceDiscovery(listener) }
   }
 
+  /** `start()` threw: the browse is over, with the error. */
+  fun fail() = finish(NsdManager.FAILURE_INTERNAL_ERROR)
+
   private fun finish(error: Int?) {
     synchronized(waiting) {
       if (ended) return

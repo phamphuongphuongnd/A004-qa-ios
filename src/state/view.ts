@@ -1,5 +1,6 @@
 /** The snapshot in the words of product.md §4.2 and S-12: ONE state of the player, for the mini-player and for S-12 alike. */
-import { currentEntry } from '@/queue/queue';
+import { MANUAL } from '@/queue/photoTimer';
+import { currentEntry, hasNext } from '@/queue/queue';
 
 import type { CastSnapshot } from './castTypes';
 
@@ -29,3 +30,7 @@ export function playerView(s: Pick<CastSnapshot, 'phase' | 'tv' | 'status' | 'pr
 
 /** Play / Pause button: true = it shows Pause. */
 export const showsPause = (s: Pick<CastSnapshot, 'status'>) => s.status === 'playing' || s.status === 'loading' || s.status === 'buffering';
+
+/** Next can be pressed: there is a next item, or a slideshow on Manual shows its last photo (Next ends it then). */
+export const canGoNext = (s: CastSnapshot): boolean =>
+  hasNext(s.queue) || (s.photoSeconds === MANUAL && s.queue.entries.length > 1 && currentEntry(s.queue)?.item.kind === 'photo' && (s.status === 'playing' || s.status === 'paused'));

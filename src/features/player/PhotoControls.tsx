@@ -4,12 +4,15 @@ import { StyleSheet, View } from 'react-native';
 
 import { t } from '@/i18n';
 import type { MediaItem } from '@/media/types';
-import { PHOTO_SECONDS } from '@/queue/photoTimer';
+import { MANUAL } from '@/queue/photoTimer';
 import { router } from '@/services/router';
-import { cast, useCast } from '@/state';
+import { cast, useCast, usePhotoProgress } from '@/state';
 import { Chips, CONTENT_MAX, Sheet, ToolButton, ToolRow, Txt, useCloseSheet, useColors } from '@/ui';
 
 import { blocked, Heart, Stop, Title, Transport, useBlocked } from './Controls';
+import { OnPage } from './onPage';
+import { changeMusic, MusicSheet } from './slideshow/MusicSheet';
+import { manualChip, secondsChips } from './slideshow/seconds';
 
 export function PhotoControls({ item }: { item: MediaItem }) {
   const total = useCast((s) => s.queue.entries.length);
@@ -37,9 +40,14 @@ function Place({ item, total }: { item: MediaItem; total: number }) {
         </Txt>
         <Heart item={item} />
       </View>
-      <PhotoLine index={index} total={total} part={1} />
+      <Line index={index} total={total} />
     </View>
   );
+}
+
+/** The only part drawn again several times a second. A photo on its way to the TV has shown nothing yet. */
+function Line({ index, total }: { index: number; total: number }) {
+  return <PhotoLine index={index} total={total} part={usePhotoProgress() ?? 0} />;
 }
 
 /** From here the pieces are too thin to count. */
@@ -65,21 +73,27 @@ function Tools() {
   const offline = useCast((s) => s.phase === 'disconnected');
   const seconds = useCast((s) => s.photoSeconds);
   const total = useCast((s) => s.queue.entries.length);
+  const music = useCast((s) => s.hasMusic);
   const [speed, setSpeed] = useState(false);
+  const [sounds, setSounds] = useState(false);
   return (
     <ToolRow>
       <ToolButton icon="rotate" label={t('player:s16.rotate')} onPress={() => void cast().rotate()} {...blocked(why)} />
-      {total > 1 ? <ToolButton testID="speed" icon="timer" label={t('player:s16.secondsEach', { seconds })} onPress={() => setSpeed(true)} {...blocked(why)} /> : null}
+      {total > 1 ? <ToolButton testID="speed" icon="timer" label={seconds === MANUAL ? t('player:s16.manual') : t('player:s16.secondsEach', { seconds })} onPress={() => setSpeed(true)} {...blocked(why)} /> : null}
+      {total > 1 ? <ToolButton testID="music" icon="music" on={music} label={t('player:s16.music')} onPress={() => (music ? setSounds(true) : changeMusic())} {...blocked(why)} /> : null}
       <ToolButton icon="queue" label={t('player:s12.queue')} onPress={() => router.push('/queue')} {...blocked(offline ? null : why)} />
-      <Sheet visible={speed} onClose={() => setSpeed(false)} title={t('player:s16.speed')}>
-        <Speeds value={seconds} />
-      </Sheet>
+      <OnPage>
+        <MusicSheet visible={sounds} onClose={() => setSounds(false)} />
+        <Sheet visible={speed} onClose={() => setSpeed(false)} title={t('player:s16.speed')}>
+          <Speeds value={seconds} />
+        </Sheet>
+      </OnPage>
     </ToolRow>
   );
 }
 function Speeds({ value }: { value: number }) {
   const close = useCloseSheet();
-  return <Chips wrap label={t('player:s15.timePerPhoto')} items={PHOTO_SECONDS.map((s) => ({ value: s as number, label: t('player:s15.seconds', { seconds: s }) }))} value={value} onChange={(s) => close(() => cast().setPhotoSeconds(s))} style={styles.chips} />;
+  return <Chips<number> wrap label={t('player:s15.timePerPhoto')} items={secondsChips()} last={manualChip()} value={value} onChange={(s) => close(() => cast().setPhotoSeconds(s))} style={styles.chips} />;
 }
 
 const styles = StyleSheet.create({

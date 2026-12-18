@@ -20,6 +20,7 @@ export { SheetFrame } from './SheetFrame';
 export { sheetRouteOptions } from './sheetOptions';
 export { useCloseSheet } from './sheetWindow';
 export { useSoftSheetGuard } from './softSheetGuard';
+export { Shade, shadeCss, type ShadeStops } from './Shade';
 export { Dialog, DiscardDialog, NAME_MAX, NameDialog, PlaylistNameDialog } from './Dialog';
 export { useDiscardGuard } from './discard';
 export { useFormCheck } from './form';

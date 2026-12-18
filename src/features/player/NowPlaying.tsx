@@ -17,13 +17,18 @@ import { useTvButton } from '@/ui/player';
 import { useToastFloorOf } from '@/ui/toasts';
 
 import { MediaControls } from './Controls';
+import { OnPage, PageTheme } from './onPage';
 import { PhotoControls } from './PhotoControls';
 import { Picture } from './Picture';
 import { usePullDown } from './usePullDown';
 
 export function NowPlaying() {
   const item = useCast((s) => currentEntry(s.queue)?.item ?? null);
-  return <Stage uri={item?.thumbUri}>{item ? <Player item={item} /> : <NoQueue />}</Stage>;
+  return (
+    <PageTheme>
+      <Stage rises uri={item?.thumbUri}>{item ? <Player item={item} /> : <NoQueue />}</Stage>
+    </PageTheme>
+  );
 }
 
 /** From here picture and controls stand side by side: tablets on their side. */
@@ -65,6 +70,7 @@ function Player({ item }: { item: MediaItem }) {
 function Header({ item }: { item: MediaItem }) {
   const tv = useTvButton();
   const airplay = useCast((s) => s.tv?.target.kind === 'airplay');
+  const { stacked } = useLayoutInfo();
   const [menu, setMenu] = useState(false);
   const sheets = useItemSheets();
   const off = tv.phase === 'disconnected';
@@ -79,25 +85,27 @@ function Header({ item }: { item: MediaItem }) {
         )}
         <View style={styles.tvName}>
           {tv.waiting ? <Spinner size={14} /> : null}
-          <Txt kind="label" weight={700} lines={1} style={styles.shrink}>
+          <Txt kind="label" weight={700} lines={stacked ? 2 : 1} style={styles.shrink}>
             {off ? t('player:s12.notConnected') : (tv.name ?? '')}
           </Txt>
           <Icon name="down" size={16} />
         </View>
       </Pressable>
       <IconButton icon="more" label={t('player:s12.moreOptions')} onPress={() => setMenu(true)} testID="more" />
-      <MenuSheet
-        visible={menu}
-        onClose={() => setMenu(false)}
-        head={<SheetItem item={item} sub={itemLine(item)} />}
-        items={[
-          { icon: 'info', label: t('menu.details'), onPress: () => sheets.details(item) },
-          { icon: 'addTo', label: t('menu.addToPlaylist'), onPress: () => sheets.addToPlaylist([item]) },
-          item.kind === 'video' && { icon: 'rotate', label: t('player:s12.rotate'), onPress: rotateVideo },
-          { icon: 'flask', label: t('actions.testMyTv'), onPress: () => router.push('/test-tv') },
-        ]}
-      />
-      {sheets.element}
+      <OnPage>
+        <MenuSheet
+          visible={menu}
+          onClose={() => setMenu(false)}
+          head={<SheetItem item={item} sub={itemLine(item)} />}
+          items={[
+            { icon: 'info', label: t('menu.details'), onPress: () => sheets.details(item) },
+            { icon: 'addTo', label: t('menu.addToPlaylist'), onPress: () => sheets.addToPlaylist([item]) },
+            item.kind === 'video' && { icon: 'rotate', label: t('player:s12.rotate'), onPress: rotateVideo },
+            { icon: 'flask', label: t('actions.testMyTv'), onPress: () => router.push('/test-tv') },
+          ]}
+        />
+        {sheets.element}
+      </OnPage>
     </View>
   );
 }

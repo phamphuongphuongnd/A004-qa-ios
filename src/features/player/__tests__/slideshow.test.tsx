@@ -9,13 +9,13 @@ import { forgetLists } from '@/features/library/useLibraryList';
 import { prepareSlideshow } from '@/features/library/viewing';
 import type { MediaItem } from '@/media/types';
 import { cast } from '@/state';
-import { byId, byLabel, draw, tap, type Node } from '@/ui/testing';
+import { byId, byLabel, draw, flat, tap, type Node } from '@/ui/testing';
 import { hideToast } from '@/ui/toasts';
 import { closeTvPicker, useTvPickerOpen } from '@/ui/tvPicker';
 
 import { chooseMusic, musicName, tracksOf } from '../slideshow/music';
 import { MusicPicker } from '../slideshow/MusicPicker';
-import { SlideshowSetup } from '../slideshow/Setup';
+import { musicButtonBelow, SlideshowSetup } from '../slideshow/Setup';
 
 const mockPhone = makePhone();
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismissTo: jest.fn() };
@@ -39,6 +39,7 @@ const song = (name: string, uri = `content://${name}`): MediaItem => ({ key: nam
 const PHOTOS = Array.from({ length: 24 }, (_, i) => photo(i));
 const boxes = (all: Node[]) => all.filter((n) => n.props.accessibilityRole === 'checkbox');
 const ticked = (all: Node[], role: string) => all.filter((n) => n.props.accessibilityRole === role && n.props.accessibilityState?.checked).map((n) => String(n.props.accessibilityLabel));
+const flatStyle = (n: Node) => flat(n.props.style as never);
 const Picker = () => <View testID={useTvPickerOpen() ? 'picker-open' : 'picker-closed'} />;
 
 beforeAll(() => void startController());
@@ -64,6 +65,24 @@ it('what the mockup shows; the time of a round follows the chips', async () => {
   expect(ticked(d.all(), 'switch')).toEqual(['Repeat']);
   await tap(byLabel(d.all(), '60 s'));
   expect(words(d.all())).toContain('About 24 min per round');
+});
+
+it('Manual: after the seconds, on its own line at 360 dp; no time per round; it goes to the controller as 0', async () => {
+  const start = jest.spyOn(cast(), 'startSlideshow').mockReturnValue({ result: 'started', truncated: false });
+  const d = await draw(<SlideshowSetup />);
+  const manual = byLabel(d.all(), 'Manual')!;
+  // The seconds keep their row of equal columns; Manual is not stretched into it.
+  expect([flatStyle(byLabel(d.all(), '3 s')!).flexGrow, flatStyle(manual).flexGrow]).toEqual([1, undefined]);
+  await tap(manual);
+  expect(ticked(d.all(), 'radio')).toEqual(['Manual']);
+  expect(words(d.all())).toContain('Tap Next or swipe to change the photo');
+  expect(words(d.all()).some((w) => w.includes('per round'))).toBe(false);
+  await tap(byLabel(d.all(), 'Start slideshow'));
+  expect(start).toHaveBeenCalledWith(PHOTOS, { seconds: 0, shuffle: false, repeat: true, music: undefined });
+});
+
+it('"Choose music" goes under the name on a 320 dp phone and at big text, beside it from 360 dp', () => {
+  expect([musicButtonBelow(320, false), musicButtonBelow(359, false), musicButtonBelow(360, false), musicButtonBelow(411, true)]).toEqual([true, true, false, true]);
 });
 
 it('"Start slideshow" gives the choices to the controller and opens the player', async () => {

@@ -57,7 +57,8 @@ export const QueueRow = memo(function QueueRow({ entry, index, height, open, lif
     onFinalize: () => actions.drop(),
   });
   return (
-    <View style={[{ height, opacity: lifted ? 0 : 1 }, aside !== 0 && { transform: [{ translateY: aside * height }] }]}>
+    // Always a view of its own: one that only becomes one when it is lifted takes the touch away from the finger (docs/lanes/UI.md).
+    <View collapsable={false} style={[{ height, opacity: lifted ? 0 : 1 }, aside !== 0 && { transform: [{ translateY: aside * height }] }]}>
       <View style={[StyleSheet.absoluteFill, styles.behind]} importantForAccessibility={open ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!open}>
         <Button size="sm" kind="danger" label={t('actions.remove')} a11yLabel={`${t('actions.remove')} ${entry.item.name}`} onPress={() => actions.remove(entry)} style={styles.remove} />
       </View>

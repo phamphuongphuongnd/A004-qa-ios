@@ -21,5 +21,12 @@ export const troubles = (): { id: Trouble; title: string; steps: string[] }[] =>
 export function useTroubles(wanted?: string) {
   const list = troubles();
   const [open, setOpen] = useState<Trouble | null>(() => list.find((x) => x.id === wanted)?.id ?? list[0]!.id);
+  // The page is already there and an error asks for another heading (`?open=remote` again): that one opens.
+  const [asked, setAsked] = useState(wanted);
+  if (asked !== wanted) {
+    setAsked(wanted);
+    const id = list.find((x) => x.id === wanted)?.id;
+    if (id) setOpen(id);
+  }
   return { list, open, toggle: (id: Trouble) => setOpen((now) => (now === id ? null : id)) };
 }

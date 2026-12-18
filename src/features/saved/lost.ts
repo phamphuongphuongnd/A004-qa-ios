@@ -7,7 +7,7 @@ import { db, getNetworkFolder } from '@/db';
 import { mapLimited } from '@/media/reader';
 import type { MediaItem } from '@/media/types';
 import type { SourceError } from '@/net/sourceError';
-import { itemStillOpens } from '@/sources/files';
+import { itemStillKnown, itemStillOpens } from '@/sources/files';
 import { libraryAccess } from '@/sources/library';
 import { mediaServers } from '@/sources/mediaServer';
 import { smb, type SmbFolder } from '@/sources/smb';
@@ -19,18 +19,19 @@ export type Tell = (key: string, lost: Lost | null) => void;
 export interface LostDeps {
   access: typeof libraryAccess;
   opens: typeof itemStillOpens;
+  known: typeof itemStillKnown;
   folder(id: string): SmbFolder | null | undefined;
   smb: Pick<typeof smb, 'list'>;
   servers: Pick<typeof mediaServers, 'open'>;
 }
-const real: LostDeps = { access: libraryAccess, opens: itemStillOpens, folder: (id) => getNetworkFolder(db, id), smb, servers: mediaServers };
+const real: LostDeps = { access: libraryAccess, opens: itemStillOpens, known: itemStillKnown, folder: (id) => getNetworkFolder(db, id), smb, servers: mediaServers };
 
 /** Files opened at the same time. More would make the list stutter while it is scrolled. */
 const AT_ONCE = 4;
 
 /**
- * Opening these costs nothing. An iPhone photo (`ph://`) or a file of Google Drive would be downloaded just to look: those
- * are not looked for, a tap says it (E-08).
+ * Opening these costs nothing, and is the surest answer. An iPhone photo (`ph://`) or a file of Google Drive would be
+ * downloaded just to look: the phone is only asked whether it knows them.
  */
 const LOCAL = /^content:\/\/(media|com\.android\.(externalstorage|providers\.(media|downloads))\.documents)\//;
 
@@ -49,9 +50,8 @@ export async function findLost(items: readonly MediaItem[], signal: AbortSignal,
   for (const item of items) {
     if (seen.has(item.key)) continue;
     seen.add(item.key);
-    if (item.source !== 'smb' && item.source !== 'mediaServer') {
-      if (LOCAL.test(item.uri)) phone.push(item);
-    } else {
+    if (item.source !== 'smb' && item.source !== 'mediaServer') phone.push(item);
+    else {
       const id = `${item.source}:${item.sourceId ?? ''}`;
       put(network, id, item);
     }
@@ -70,8 +70,8 @@ async function onPhone(items: MediaItem[], signal: AbortSignal, say: Tell, deps:
   };
   await mapLimited(items, AT_ONCE, async (item) => {
     if (signal.aborted || (item.source === 'library' && !(await sees(item)))) return;
-    // Not readable for another reason: a tap says which.
-    say(item.key, (await deps.opens(item)) === 'gone' ? 'gone' : null);
+    // Not readable for another reason, or not known: a tap says which.
+    say(item.key, (await (LOCAL.test(item.uri) ? deps.opens(item) : deps.known(item))) === 'gone' ? 'gone' : null);
   });
 }
 

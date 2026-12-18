@@ -3,12 +3,12 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { PLAYLIST_NAME_MAX, type PlaylistEntry } from '@/db';
+import type { PlaylistEntry } from '@/db';
 import { useCardSigns } from '@/features/library/cardSigns';
 import { PlayButtons } from '@/features/library/Hero';
 import { useItemSheets } from '@/features/library/itemSheets';
 import { t } from '@/i18n';
-import { Button, Cover, Dialog, goBack, goToTab, IconButton, kindIcon, MenuSheet, NameDialog, Note, Screen, TopBar, TvButton, Txt, useLayoutInfo } from '@/ui';
+import { Button, Cover, Dialog, goBack, goToTab, IconButton, kindIcon, MenuSheet, Note, PlaylistNameDialog, Screen, TopBar, TvButton, Txt, useLayoutInfo } from '@/ui';
 
 import { Nothing } from './Frame';
 import { SortList } from './SortList';
@@ -43,7 +43,7 @@ export function PlaylistScreen() {
   };
 
   const { summary } = p;
-  if (!summary) return <Screen under="saved" header={<TopBar right={<TvButton />} />} testID="playlist" />;
+  if (!summary) return <Screen narrow under="saved" header={<TopBar right={<TvButton />} />} testID="playlist" />;
   const under = stacked || width < 340;
   const head = (
     <View style={[styles.head, under && styles.headUnder]}>
@@ -61,6 +61,7 @@ export function PlaylistScreen() {
   return (
     <>
       <Screen
+        narrow
         under="saved"
         testID="playlist"
         header={
@@ -117,12 +118,11 @@ export function PlaylistScreen() {
           { icon: 'trash', label: t('saved:playlist.delete'), danger: true, onPress: () => setAsk('delete') },
         ]}
       />
-      <NameDialog
+      <PlaylistNameDialog
         visible={ask === 'rename'}
         title={t('actions.rename')}
         confirmLabel={t('actions.save')}
         initial={summary.name}
-        maxLength={PLAYLIST_NAME_MAX}
         check={p.checkName}
         onCancel={close}
         onConfirm={(name) => {
@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 16, paddingTop: 4 },
   headUnder: { flexDirection: 'column', alignItems: 'flex-start', gap: 12 },
   texts: { flex: 1, minWidth: 0 },
-  name: { fontSize: 26, lineHeight: 32 },
+  name: { fontSize: 26, lineHeight: 34 },
   line: { marginTop: 2 },
   note: { marginBottom: 8 },
 });

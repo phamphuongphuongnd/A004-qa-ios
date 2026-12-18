@@ -37,6 +37,9 @@ export function createMusicPlayer(engine: AudioEngine, onError?: (e: unknown) =>
   };
   const stop = () => {
     off?.remove();
+    // `destroy` alone leaves the sound playing on Android until the playlist is garbage collected (emulator: two
+    // started tracks after Stop casting): silence it first.
+    list?.pause();
     list?.destroy();
     off = list = null;
     tracks = [];

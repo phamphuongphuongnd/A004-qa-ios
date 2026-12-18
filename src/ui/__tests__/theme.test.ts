@@ -41,7 +41,7 @@ it('S-12 and S-16: words over the blur of a white photo', () => {
     const i = SHADE.findIndex(([to]) => to >= y);
     const [a, b] = [SHADE[Math.max(0, i - 1)]!, SHADE[i]!];
     const part = a[0] === b[0] ? b[1] : a[1] + ((y - a[0]) / (b[0] - a[0])) * (b[1] - a[1]);
-    return over(rgb(DARK.bg), part, white);
+    return over([0, 0, 0], part, white); // the shade is black
   };
   // "Casting to" at the top, the name from the middle, the times and tools below.
   expect(contrast(rgb(DARK.ink), at(0))).toBeGreaterThan(4.5);

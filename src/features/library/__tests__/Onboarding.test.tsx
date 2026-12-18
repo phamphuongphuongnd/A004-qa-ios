@@ -6,6 +6,8 @@ import { act } from 'react';
 import { db, getSetting, setSettings } from '@/db';
 import { byLabel, draw, tap, type Node } from '@/ui/testing';
 
+import { needsOnboarding } from '@/startup/firstRun';
+
 import { Onboarding } from '../Onboarding';
 import { makePhone } from '../testing/phone';
 import { checkRules, quickSheets, settle, startController, WINDOWS, words } from '../testing/screen';
@@ -78,6 +80,19 @@ it('Skip goes to the question, "Not now" to the library without asking', async (
   expect(getSetting(db, 'onboarded')).toBe(true);
   expect(mockReplace).toHaveBeenCalledWith('/');
   await d.unmount();
+});
+
+it('what S-01 finished is still there at the next start: no S-01 again, and one single way to the library', async () => {
+  const d = await open();
+  await tap(byLabel(d.all(), 'Skip'));
+  await tap(byLabel(d.all(), 'Not now'));
+  await d.unmount();
+  // The root asks this at every start (src/startup/firstRun.ts).
+  expect(needsOnboarding(getSetting(db, 'onboarded'), '/')).toBe(false);
+  expect(mockReplace.mock.calls).toEqual([['/']]);
+  // A phone that never finished it is asked again.
+  setSettings(db, { onboarded: false });
+  expect(needsOnboarding(getSetting(db, 'onboarded'), '/')).toBe(true);
 });
 
 it('a swipe turns the page; the end of a scroll without a finger does not', async () => {

@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { clearRecents, db, getSettings, listDevices, listRecents, setSettings, useLive, type AppSettings } from '@/db';
 import { t } from '@/i18n';
+import { MANUAL, PHOTO_CHOICES } from '@/queue/photoTimer';
 import { router } from '@/services/router';
 import { showToast } from '@/ui/toasts';
 
@@ -16,13 +17,13 @@ export interface Choice<T> {
 }
 
 const QUALITIES: readonly AppSettings['photoQuality'][] = ['standard', 'high'];
-const SECONDS: readonly AppSettings['photoSeconds'][] = [3, 5, 10, 15, 30, 60];
+const SECONDS: readonly AppSettings['photoSeconds'][] = PHOTO_CHOICES;
 const THEMES: readonly AppSettings['theme'][] = ['system', 'light', 'dark'];
 
 /** "Photo quality", "Default time per photo", "Theme": the rows of their sheets, in order. */
 export const qualityChoices = (): Choice<AppSettings['photoQuality']>[] =>
   QUALITIES.map((value) => ({ value, label: t(`settings:s26.quality.${value}`), note: t(`settings:s26.quality.${value}Note`) }));
-export const timeChoices = (): Choice<AppSettings['photoSeconds']>[] => SECONDS.map((value) => ({ value, label: t('settings:s26.seconds', { seconds: value }) }));
+export const timeChoices = (): Choice<AppSettings['photoSeconds']>[] => SECONDS.map((value) => ({ value, label: value === MANUAL ? t('settings:s26.manual') : t('settings:s26.seconds', { seconds: value }) }));
 export const themeChoices = (): Choice<AppSettings['theme']>[] => THEMES.map((value) => ({ value, label: t(`settings:s26.themes.${value}`) }));
 
 const labelOf = <T>(choices: Choice<T>[], value: T): string => choices.find((c) => c.value === value)?.label ?? '';

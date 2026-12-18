@@ -7,8 +7,8 @@ export interface AppSettings {
   onboarded: boolean;
   theme: 'system' | 'light' | 'dark';
   photoQuality: 'standard' | 'high';
-  /** Seconds per photo in a slideshow. */
-  photoSeconds: 3 | 5 | 10 | 15 | 30 | 60;
+  /** Seconds per photo in a slideshow; 0 = Manual, only Previous / Next move on. */
+  photoSeconds: 0 | 3 | 5 | 10 | 15 | 30 | 60;
   slideshowShuffle: boolean;
   slideshowRepeat: boolean;
   warnAboutFormats: boolean;

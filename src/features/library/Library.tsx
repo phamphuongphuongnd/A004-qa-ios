@@ -36,7 +36,7 @@ export function Library() {
   if (source === 'music') return <Music head={<Head />} chips={chips} />;
   if (source === 'network') {
     return (
-      <Screen tab header={<><Head />{chips}</>}>
+      <Screen tab narrow header={<><Head />{chips}</>}>
         <NetworkPane />
       </Screen>
     );

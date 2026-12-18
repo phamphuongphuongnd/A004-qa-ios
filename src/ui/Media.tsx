@@ -3,7 +3,7 @@
  * a grid of thousands scrolls well.
  */
 import { Image } from 'expo-image';
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { t } from '@/i18n';
@@ -29,6 +29,15 @@ function Watched({ part }: { part: number }) {
   );
 }
 
+/**
+ * Addresses of pictures that would not load. MediaStore gives an album-art address for every song, cover or not, so a
+ * picture that fails is told apart from one that is missing: the caller draws the icon of the kind instead of a bare box.
+ */
+function useBroken(): [(uri: string | undefined) => boolean, (uri: string) => () => void] {
+  const [broken, setBroken] = useState<readonly string[]>([]);
+  return [(uri) => !!uri && broken.includes(uri), (uri) => () => setBroken((b) => (b.includes(uri) ? b : [...b, uri]))];
+}
+
 /** The app reads the file before it casts it (`snapshot.checking`): a spinner over the picture. */
 function Busy({ small }: { small?: boolean }) {
   const c = useColors();
@@ -48,9 +57,11 @@ interface ThumbProps {
 }
 /** Small picture of an item, or the icon of its kind. 48 square in lists, 72 × 48 for films on the network, 56 in sheets. */
 export const Thumb = memo(function Thumb({ item, size = 48, width = size, progress, busy }: ThumbProps) {
+  const [isBroken, fails] = useBroken();
+  const picture = item.thumbUri && !isBroken(item.thumbUri) ? item.thumbUri : null;
   return (
     <View style={[styles.center, styles.clip, { width, height: size, borderRadius: RADIUS.thumb, backgroundColor: useColors().surface2 }]}>
-      {item.thumbUri ? <Image source={{ uri: item.thumbUri }} recyclingKey={item.key} contentFit="cover" accessible={false} style={styles.fill} /> : <Icon name={kindIcon(item.kind)} size={Math.min(28, size / 2)} color="ink2" />}
+      {picture ? <Image source={{ uri: picture }} recyclingKey={item.key} onError={fails(picture)} contentFit="cover" accessible={false} style={styles.fill} /> : <Icon name={kindIcon(item.kind)} size={Math.min(28, size / 2)} color="ink2" />}
       {progress ? <Watched part={progress} /> : null}
       {busy ? <Busy small /> : null}
     </View>
@@ -76,6 +87,8 @@ export interface TileProps extends MediaFlags {
 /** One picture of a grid (S-02, S-03, S-06, S-20). */
 export const MediaTile = memo(function MediaTile({ item, width, onPress, onLongPress, selected, favorite, warn, playing, progress, busy, radius = 0 }: TileProps) {
   const c = useColors();
+  const [isBroken, fails] = useBroken();
+  const picture = item.thumbUri && !isBroken(item.thumbUri) ? item.thumbUri : null;
   const choosing = selected !== undefined;
   return (
     <Pressable
@@ -87,7 +100,7 @@ export const MediaTile = memo(function MediaTile({ item, width, onPress, onLongP
       style={({ pressed }) => [styles.center, styles.clip, { width, height: width, borderRadius: radius, backgroundColor: c.surface3, opacity: pressed ? 0.75 : 1 }]}
     >
       <View style={[styles.center, styles.clip, selected ? styles.picked : styles.fill]}>
-        {item.thumbUri ? <Image source={{ uri: item.thumbUri }} recyclingKey={item.key} contentFit="cover" accessible={false} style={styles.fill} /> : <Icon name={kindIcon(item.kind)} size={28} color="ink2" />}
+        {picture ? <Image source={{ uri: picture }} recyclingKey={item.key} onError={fails(picture)} contentFit="cover" accessible={false} style={styles.fill} /> : <Icon name={kindIcon(item.kind)} size={28} color="ink2" />}
       </View>
       {playing ? <View style={[StyleSheet.absoluteFill, styles.frame, { borderColor: c.tickOnPhoto, borderRadius: radius }]} /> : null}
       {choosing ? (
@@ -110,7 +123,7 @@ export const MediaTile = memo(function MediaTile({ item, width, onPress, onLongP
         </View>
       ) : null}
       {item.kind === 'video' && item.durationMs ? (
-        <Txt kind="micro" nums color={item.thumbUri ? 'onPhoto' : 'ink'} maxFontSizeMultiplier={1.5} style={[styles.length, item.thumbUri ? styles.onPhoto : null]}>
+        <Txt kind="micro" nums color={picture ? 'onPhoto' : 'ink'} maxFontSizeMultiplier={1.5} style={[styles.length, picture ? styles.onPhoto : null]}>
           {formatClock(item.durationMs)}
         </Txt>
       ) : null}
@@ -165,13 +178,14 @@ export const MediaRow = memo(function MediaRow({ item, sub, onPress, onLongPress
 /** Cover of an album or playlist: four pictures, one, or an icon. `round` = an artist. */
 export function Cover({ uris, width, icon = 'image', radius = RADIUS.card, round }: { uris: readonly (string | undefined)[]; width: number; icon?: IconName; radius?: number; round?: boolean }) {
   const c = useColors();
-  const have = uris.filter((u): u is string => !!u).slice(0, 4);
+  const [isBroken, fails] = useBroken();
+  const have = uris.filter((u): u is string => !!u && !isBroken(u)).slice(0, 4);
   const shown = have.length < 4 ? have.slice(0, 1) : have;
   const quarter = { width: (width - 2) / 2, height: (width - 2) / 2 };
   return (
     <View style={[styles.cover, { width, height: width, borderRadius: round ? width / 2 : radius, backgroundColor: shown.length === 4 ? c.bg : c.surface2 }]}>
       {shown.map((uri, i) => (
-        <Image key={i} source={{ uri }} contentFit="cover" accessible={false} style={shown.length === 1 ? styles.fill : quarter} />
+        <Image key={i} source={{ uri }} onError={fails(uri)} contentFit="cover" accessible={false} style={shown.length === 1 ? styles.fill : quarter} />
       ))}
       {shown.length ? null : (
         <View style={[styles.fill, styles.center]}>

@@ -23,6 +23,11 @@ export function chooseMusic(chosen: ChosenMusic | null, done: Request['done']): 
 /** null after the system restarted the app: there is nobody to give an answer to. */
 export const musicRequest = () => request;
 
+/** What the slideshow that runs was started with, or changed to. */
+let running: ChosenMusic | null = null;
+export const musicChosen = () => running;
+export const setMusicChosen = (m: ChosenMusic | null) => void (running = m);
+
 /** "Morning Light" · "3 songs" · the playlist's name · "None". */
 export function musicName(m: ChosenMusic | null): string {
   if (!m?.items.length) return t('player:s15.none');

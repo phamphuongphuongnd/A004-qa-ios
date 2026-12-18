@@ -99,7 +99,7 @@ it('§3.3 background music: loops on the phone, skips what the phone cannot play
   player.pause();
   player.resume();
   player.stop();
-  expect(made[0]!.log).toEqual(['play', 'pause', 'play', 'off', 'destroy']);
+  expect(made[0]!.log).toEqual(['play', 'pause', 'play', 'off', 'pause', 'destroy']);
   expect(player.getState()).toEqual({ item: null, playing: false, volume: 0.3 });
   player.start([]);
   player.resume();

@@ -9,13 +9,13 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { addToPlaylist, checkPlaylistName, createPlaylist, db, isFavorite, listPlaylists, PLAYLIST_NAME_MAX, useLive, type PlaylistNameError } from '@/db';
+import { addToPlaylist, checkPlaylistName, createPlaylist, db, isFavorite, listPlaylists, useLive, type PlaylistNameError } from '@/db';
 import { t } from '@/i18n';
 import { checkFormat } from '@/media/formatCheck';
 import { probeMedia } from '@/media/probe';
 import type { FormatCheck, MediaItem } from '@/media/types';
 import { useCast } from '@/state';
-import { addedText, Cover, IconWell, MenuSheet, NameDialog, Note, Row, Sheet, SheetItem, showToast, Txt, useCloseSheet, useLayoutInfo, type MenuItem } from '@/ui';
+import { addedText, Cover, IconWell, MenuSheet, Note, PlaylistNameDialog, Row, Sheet, SheetItem, showToast, Txt, useCloseSheet, useLayoutInfo, type MenuItem } from '@/ui';
 
 import { addToQueue, castItems, favorite, playNext } from './actions';
 import { detailRows } from './details';
@@ -85,11 +85,10 @@ export function useItemSheets({ onCast, onView, more, onAdded }: ItemSheetsOptio
       <Sheet visible={open?.what === 'playlist'} onClose={close} title={t('menu.addToPlaylist')}>
         <Playlists items={items} onNew={() => show({ what: 'newPlaylist', items })} onAdded={added} />
       </Sheet>
-      <NameDialog
+      <PlaylistNameDialog
         visible={open?.what === 'newPlaylist'}
         title={t('saved:newPlaylist')}
         confirmLabel={t('actions.create')}
-        maxLength={PLAYLIST_NAME_MAX}
         check={(name) => playlistNameError(checkPlaylistName(db, name))}
         onCancel={close}
         onConfirm={(name) => {

@@ -87,6 +87,7 @@
     "title": "Slideshow",
     "timePerPhoto": "Time per photo",
     "seconds": "{{seconds}} s",
+    "manual": "Manual",
     "music": "Background music",
     "none": "None",
     "chooseMusic": "Choose music",
@@ -95,6 +96,7 @@
     "playlistNote": "A playlist plays in its own order.",
     "musicNote": "Music plays on this phone, not on the TV.",
     "perRound": "About {{duration}} per round",
+    "manualNote": "Tap Next or swipe to change the photo",
     "start": "Start slideshow"
   },
   "s16": {
@@ -102,6 +104,7 @@
     "rotate": "Rotate",
     "speed": "Speed",
     "secondsEach": "{{seconds}} s each",
+    "manual": "Manual",
     "music": "Music",
     "playingOnPhone": "Playing on this phone",
     "phoneVolume": "Phone volume",
@@ -115,6 +118,7 @@
     "files": "Files",
     "foundNext": "Found next to the video",
     "chooseFile": "Choose file…",
+    "sample": "Look, the tide is coming in!",
     "pictureNote": "Picture subtitles can’t be sent to the TV.",
     "unsupported": "This subtitle format isn’t supported yet.",
     "unreadable": "This subtitle file can’t be read.",

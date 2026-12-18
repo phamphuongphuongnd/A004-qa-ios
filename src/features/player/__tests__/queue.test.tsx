@@ -2,11 +2,12 @@
 import { act } from 'react';
 
 import { db, listPlaylistItems, listPlaylists } from '@/db';
+import { lastList } from '@/features/library/testing/flashList';
 import { checkRules, noTv, quickSheets, setCast, settle, startController, TV, WINDOWS, words } from '@/features/library/testing/screen';
 import type { MediaItem } from '@/media/types';
 import { createQueue, type Queue } from '@/queue/queue';
 import { cast } from '@/state';
-import { byId, byLabel, draw, tap, type Node } from '@/ui/testing';
+import { byId, byLabel, draw, realViewsAround, tap, type Node } from '@/ui/testing';
 import { hideToast, toasts } from '@/ui/toasts';
 
 import { aside, placeInQueue, slotAt, upcoming } from '../queue/order';
@@ -121,8 +122,12 @@ it('carried by the finger: it floats, the others make room, and it stays where i
   const box = d.all().find((n) => n.props.onLayout && n.children?.some((c) => typeof c !== 'string' && c.props.testID === 'queue'))!;
   await act(async () => box.props.onLayout({ nativeEvent: { layout: { height: 600 } } }));
   await size('queue', 600);
+  const around = (all = d.all()) => realViewsAround(all, gripOf(all, 0));
+  const before = around();
   await fire(gripOf(d.all(), 0), 'onActivate');
   expect(byId(d.all(), 'carried')).toBeTruthy();
+  expect(around()).toEqual(before);
+  expect(lastList.props?.maintainVisibleContentPosition?.disabled).toBe(true);
   await fire(gripOf(d.all(), 0), 'onUpdate', { translationY: 130 });
   await fire(gripOf(d.all(), 0), 'onFinalize');
   expect(byId(d.all(), 'carried')).toBeUndefined();

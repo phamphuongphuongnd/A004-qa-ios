@@ -58,7 +58,7 @@ describe('S-26 Settings', () => {
       { value: 'standard', label: 'Standard', note: 'Fits a Full HD TV. Faster.' },
       { value: 'high', label: 'High', note: 'Fits a 4K TV. Uses more Wi-Fi.' },
     ]);
-    expect(timeChoices().map((c) => c.label)).toEqual(['3 s', '5 s', '10 s', '15 s', '30 s', '60 s']);
+    expect(timeChoices().map((c) => c.label)).toEqual(['3 s', '5 s', '10 s', '15 s', '30 s', '60 s', 'Manual']);
     expect(themeChoices().map((c) => c.label)).toEqual(['System', 'Light', 'Dark']);
   });
 

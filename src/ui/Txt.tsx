@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextProps, type TextStyle } from 'react-native';
 
+import { IS_ANDROID } from './platform';
 import { family, useColors } from './theme';
 import { typeOf, type ColorName, type TextKind, type Weight } from './tokens';
 
@@ -22,17 +23,27 @@ export interface TxtProps extends Omit<TextProps, 'style'> {
 
 const TITLES: readonly TextKind[] = ['display', 'question', 'titleLg', 'title'];
 
+/**
+ * From Android 14 big text is not scaled evenly: at 200 % a size of 22 grows 1.6 times, a line of 29 only 1.3 times. The
+ * line is then lower than the font and Android cuts both ends of the letters (S-12, the tail of "g"). From this text
+ * scale the line is left to the font itself, which is always high enough. lineHeight.test.ts has the system's table.
+ */
+export const OWN_LINE_SCALE = 1.25;
+const OWN_LINE = { lineHeight: undefined };
+
 /** All text of the app: `<Txt kind="caption" color="ink2">148 photos</Txt>`. Grows with the phone's text size. */
 export function Txt({ kind = 'body', color = 'ink', weight, center, lines, heading = TITLES.includes(kind), nums, style, children, ...rest }: TxtProps) {
   const c = useColors();
   const { maxScale, weight: own, ...look } = typeOf(kind);
+  const big = useWindowDimensions().fontScale >= OWN_LINE_SCALE;
+  const scales = rest.allowFontScaling !== false && rest.maxFontSizeMultiplier !== 1;
   return (
     <Text
       accessibilityRole={heading ? 'header' : undefined}
       numberOfLines={lines}
       maxFontSizeMultiplier={maxScale}
       {...rest}
-      style={[look, { fontFamily: family(weight ?? own), color: c[color] }, center && styles.center, nums && styles.nums, style]}
+      style={[look, { fontFamily: family(weight ?? own), color: c[color] }, center && styles.center, nums && styles.nums, style, IS_ANDROID && big && scales && OWN_LINE]}
     >
       {children}
     </Text>

@@ -9,7 +9,7 @@ import { useStable } from '@/features/library/useStable';
 import { t } from '@/i18n';
 import { currentEntry, type QueueEntry } from '@/queue/queue';
 import { cast, playerView, useCast, usePosition } from '@/state';
-import { Button, Dialog, Empty, formatClock, goToTab, Icon, IconButton, MenuSheet, NameDialog, openTvPicker, Overline, RADIUS, Screen, SHADOW, SheetItem, showToast, subtitleOf, Thumb, TopBar, Txt, useBottomSpace, useColors, useLayoutInfo } from '@/ui';
+import { Button, Dialog, Empty, formatClock, goToTab, Icon, IconButton, MenuSheet, PlaylistNameDialog, openTvPicker, Overline, RADIUS, Screen, SHADOW, SheetItem, showToast, subtitleOf, Thumb, TopBar, Txt, useBottomSpace, useColors, useLayoutInfo } from '@/ui';
 import { miniLine } from '@/ui/player';
 
 import { aside, placeInQueue, slotAt, upcoming } from './order';
@@ -25,7 +25,7 @@ export function QueueScreen() {
   const [ask, setAsk] = useState<Ask>(null);
   const close = () => setAsk(null);
   return (
-    <Screen header={<TopBar title={t('player:s13.title')} sub={count ? t('counts.item', { count }) : undefined} right={count ? <IconButton icon="moreV" label={t('player:s12.moreOptions')} onPress={() => setAsk('menu')} testID="more" /> : undefined} />}>
+    <Screen narrow header={<TopBar title={t('player:s13.title')} sub={count ? t('counts.item', { count }) : undefined} right={count ? <IconButton icon="moreV" label={t('player:s12.moreOptions')} onPress={() => setAsk('menu')} testID="more" /> : undefined} />}>
       {count ? (
         <Upcoming />
       ) : (
@@ -49,7 +49,7 @@ export function QueueScreen() {
           cast().clearQueue();
         }}
       />
-      <NameDialog
+      <PlaylistNameDialog
         visible={ask === 'name'} title={t('player:s13.saveAsPlaylist')} confirmLabel={t('actions.save')} check={(name) => playlistNameError(checkPlaylistName(db, name))} onCancel={close}
         onConfirm={(name) => {
           const made = createPlaylist(db, name, cast().getSnapshot().queue.entries.map((e) => e.item), Date.now());
@@ -105,6 +105,7 @@ function State() {
 
 // ---------------------------------------------------------------- what comes next
 
+const NOT_KEPT = { disabled: true };
 const EDGE = 56;
 /** Points per frame when a row is held at the edge of the list. */
 const SPEED = 9;
@@ -161,7 +162,7 @@ function Upcoming() {
     clearInterval(h.timer);
     h.timer = setInterval(() => {
       const lowest = h.head + next.length * row - h.box + bottom;
-      const step = h.top < EDGE ? -SPEED : h.top > h.box - row - EDGE ? SPEED : 0;
+      const step = h.top < EDGE ? -SPEED : h.top > h.box - bottom - row - EDGE ? SPEED : 0;
       const to = Math.max(0, Math.min(Math.max(0, lowest), h.scroll + step));
       if (!step || to === h.scroll) return;
       h.scroll = to;
@@ -172,7 +173,8 @@ function Upcoming() {
   const carry = useStable((dy: number) => {
     const h = hand.current;
     if (!h.now) return;
-    h.top = Math.max(0, Math.min(h.box - row, h.start + dy));
+    // Not under the mini-player or the bar of the phone, where the row in the hand would be out of sight.
+    h.top = Math.max(0, Math.min(h.box - bottom - row, h.start + dy));
     settle();
   });
   const drop = useStable(() => {
@@ -216,6 +218,8 @@ function Upcoming() {
           extraData={[open, carried, row]}
           keyExtractor={(e) => String(e.id)}
           scrollEnabled={!carried}
+          // Else the list runs after the row at its top when that one is carried away.
+          maintainVisibleContentPosition={NOT_KEPT}
           scrollEventThrottle={16}
           onScroll={(e) => {
             if (!hand.current.now) hand.current.scroll = e.nativeEvent.contentOffset.y;

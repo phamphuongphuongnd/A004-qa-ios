@@ -149,7 +149,7 @@ export function MusicPage() {
     );
   };
   return (
-    <Screen under="index" testID="music-page" header={<TopBar title={list.status === 'ready' && list.total ? undefined : title} right={<TvButton />} />}>
+    <Screen narrow under="index" testID="music-page" header={<TopBar title={list.status === 'ready' && list.total ? undefined : title} right={<TvButton />} />}>
       {body()}
     </Screen>
   );

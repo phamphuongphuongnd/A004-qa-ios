@@ -3,7 +3,7 @@
  * This part is always there and keeps what must outlive the sheet: closing it while a TV is being connected lets that go on.
  */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AppState, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AppState, useWindowDimensions, View } from 'react-native';
 
 import { db, deviceName, forgetDevice, getSetting, listDevices, renameDevice, setPreferredKind, setSettings, useLive } from '@/db';
 import { t } from '@/i18n';
@@ -12,7 +12,7 @@ import { router } from '@/services/router';
 import { cast, listTvs, useCast, type TvLine } from '@/state';
 import { dlnaProvider } from '@/targets/dlna';
 import type { TargetDevice, TargetKind } from '@/targets/types';
-import { closeTvPicker, Dialog, IconButton, NameDialog, openPlayer, Sheet, showToast, Spinner, useCloseSheet, useTvPickerOpen } from '@/ui';
+import { closeTvPicker, Dialog, IconButton, NameDialog, openPlayer, Sheet, showToast, useCloseSheet, useTvPickerOpen } from '@/ui';
 import { IS_IOS } from '@/ui/platform';
 
 import { AirPlayRow } from './AirPlayRow';
@@ -51,14 +51,7 @@ export function TvPicker() {
 }
 
 function Refresh() {
-  const searching = useSearch().searching;
-  if (searching) {
-    return (
-      <View style={styles.refresh}>
-        <Spinner size={20} color="ink2" label={t('casting:s10.looking')} />
-      </View>
-    );
-  }
+  // The spinner is beside "Found nearby" while it looks; the button stays, as in the mockup.
   return <IconButton icon="refresh" size={20} color="ink2" label={t('actions.searchAgain')} onPress={() => void tvSearch().search()} />;
 }
 
@@ -288,6 +281,3 @@ function Picker({ wish }: { wish: Wishing }) {
 /** Bar, title line and the space under the sheet: with them it is about 90 % of the screen, however little it has found. */
 const SHEET_HEAD = 110;
 
-const styles = StyleSheet.create({
-  refresh: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-});

@@ -1,6 +1,7 @@
 /** Choosing one of a few: chips, the two- or three-part switch, the sort word. 36 high to see, 48 to touch. */
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon, type IconName } from './Icon';
 import { useColors } from './theme';
@@ -12,18 +13,25 @@ export interface Option<T extends string | number> {
   label: string;
 }
 
-export function Chip({ label, selected, onPress, icon, role = 'radio', testID }: { label: string; selected?: boolean; onPress?: () => void; icon?: IconName; role?: 'radio' | 'button'; testID?: string }) {
+export function Chip({ label, selected, onPress, icon, role = 'radio', testID, fill }: { label: string; selected?: boolean; onPress?: () => void; icon?: IconName; role?: 'radio' | 'button'; testID?: string; fill?: boolean }) {
   const c = useColors();
   const color = selected ? 'onInk' : 'ink';
   return (
-    <Pressable testID={testID} accessibilityRole={role} accessibilityLabel={label} accessibilityState={role === 'button' ? undefined : { checked: !!selected }} onPress={onPress} style={({ pressed }) => [styles.hit, { opacity: pressed ? 0.7 : 1 }]}>
-      <View style={[styles.chip, selected ? { backgroundColor: c.ink, borderColor: c.ink } : { backgroundColor: c.surface, borderColor: c.line }]}>
+    <Pressable testID={testID} accessibilityRole={role} accessibilityLabel={label} accessibilityState={role === 'button' ? undefined : { checked: !!selected }} onPress={onPress} style={({ pressed }) => [styles.hit, fill && styles.hitFill, { opacity: pressed ? 0.7 : 1 }]}>
+      <View style={[styles.chip, fill && styles.chipFill, selected ? { backgroundColor: c.ink, borderColor: c.ink } : { backgroundColor: c.surface, borderColor: c.line }]}>
         {icon ? <Icon name={icon} size={18} color={color} /> : null}
         <Label color={color}>{label}</Label>
       </View>
     </Pressable>
   );
 }
+
+/**
+ * One row of equal chips (the mockup's S-15): up to 6, normal text, and room for each to be 48 wide to touch. Not measured
+ * yet: it is tried, and the row wraps after the first layout when it does not fit.
+ */
+export const gridFits = (count: number, fontScale: number, room: number | null, longest = 0): boolean =>
+  count > 0 && count <= 6 && longest <= 5 && fontScale <= 1.15 && (room === null || room / count >= HIT);
 
 interface ChipsProps<T extends string | number> {
   items: readonly Option<T>[];
@@ -32,24 +40,38 @@ interface ChipsProps<T extends string | number> {
   /** Spoken name of the group. */
   label?: string;
   wrap?: boolean;
+  /** A choice of another kind after the others ("Manual" after the seconds): under the row of equal columns, on its own. */
+  last?: Option<T>;
   style?: StyleProp<ViewStyle>;
 }
 /**
  * A row of chips to choose one. Slides sideways when they do not fit (320 dp, big text), so none is ever cut. `wrap`: on
- * several lines instead (brands of S-24, seconds of S-15).
+ * several lines instead (brands of S-24, seconds of S-15). Up to 6 SHORT chips (labels of 5 letters at most) that are
+ * wrapped stand in ONE row of equal columns, as in the mockup, while every one is still 48 wide to touch (`gridFits`);
+ * else they wrap.
  */
-export function Chips<T extends string | number>({ items, value, onChange, label, wrap, style }: ChipsProps<T>) {
-  const chips = items.map((it) => <Chip key={it.value} label={it.label} selected={it.value === value} onPress={() => onChange(it.value)} />);
+export function Chips<T extends string | number>({ items, value, onChange, label, wrap, last, style }: ChipsProps<T>) {
+  const { fontScale } = useWindowDimensions();
+  const [room, setRoom] = useState<number | null>(null);
+  const flat = StyleSheet.flatten(style) as { paddingHorizontal?: number; paddingLeft?: number; paddingRight?: number } | undefined;
+  const padding = flat ? (flat.paddingLeft ?? flat.paddingHorizontal ?? 0) + (flat.paddingRight ?? flat.paddingHorizontal ?? 0) : 0;
+  const grid = !!wrap && gridFits(items.length, fontScale, room === null ? null : room - padding, Math.max(0, ...items.map((i) => i.label.length)));
+  const chips = items.map((it) => <Chip key={it.value} fill={grid} label={it.label} selected={it.value === value} onPress={() => onChange(it.value)} />);
+  const end = last ? <Chip key={last.value} label={last.label} selected={last.value === value} onPress={() => onChange(last.value)} /> : null;
   if (wrap) {
     return (
-      <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[styles.wrap, style]}>
-        {chips}
+      <View onLayout={(e: LayoutChangeEvent) => setRoom(e.nativeEvent.layout.width || null)}>
+        <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[grid ? (end ? null : styles.grid) : styles.wrap, style]}>
+          {grid && end ? <View style={styles.grid}>{chips}</View> : chips}
+          {grid && end ? <View style={styles.wrap}>{end}</View> : end}
+        </View>
       </View>
     );
   }
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="radiogroup" accessibilityLabel={label} keyboardShouldPersistTaps="handled" style={styles.row} contentContainerStyle={[styles.rowInside, style]}>
       {chips}
+      {end}
     </ScrollView>
   );
 }
@@ -115,6 +137,10 @@ const styles = StyleSheet.create({
   shrink: { flexGrow: 0, flexShrink: 1 },
   rowInside: { gap: 6, paddingHorizontal: 16 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 6 },
+  grid: { flexDirection: 'row' },
+  // The visual gap (6) is inside the touch frames, so the frames fill the row and none is under 48 wide.
+  hitFill: { flexGrow: 1, flexBasis: 0, alignItems: 'stretch', paddingHorizontal: 3 },
+  chipFill: { paddingHorizontal: 0 },
   fullInside: { minWidth: '100%', paddingHorizontal: 16 },
   grow: { flexGrow: 1 },
   seg: { flexDirection: 'row', paddingHorizontal: 3 },

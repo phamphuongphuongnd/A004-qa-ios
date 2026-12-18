@@ -7,12 +7,13 @@ import { db, getSettings } from '@/db';
 import { useSlideshowItems } from '@/features/library/viewing';
 import { t } from '@/i18n';
 import type { MediaItem } from '@/media/types';
-import { PHOTO_SECONDS, roundMs, type PhotoSeconds } from '@/queue/photoTimer';
+import { roundMs, type PhotoSeconds } from '@/queue/photoTimer';
 import { router } from '@/services/router';
 import { cast, useCast } from '@/state';
 import { Button, Chips, formatLength, goBack, Icon, IconWell, Note, openTvPicker, RADIUS, RouteSheet, SheetFrame, showToast, SwitchRow, Thumb, Txt, useColors, useLayoutInfo, useSheetFrameLook } from '@/ui';
 
-import { chooseMusic, musicName, type ChosenMusic } from './music';
+import { chooseMusic, musicName, setMusicChosen, type ChosenMusic } from './music';
+import { manualChip, secondsChips } from './seconds';
 
 const SHOWN = 4;
 
@@ -41,7 +42,9 @@ function Setup({ items }: { items: readonly MediaItem[] }) {
   const connected = useCast((s) => s.phase === 'connected' || s.phase === 'reconnecting');
   const noPhotos = useCast((s) => s.phase === 'connected' && s.tv?.capabilities.photo === false);
 
+  const round = roundMs(items.length, seconds);
   const start = () => {
+    setMusicChosen(music);
     const { result, truncated } = cast().startSlideshow(items, { seconds, shuffle, repeat, music: music?.items });
     if (truncated) showToast(t('toast.limit'));
     if (result === 'started') return router.replace('/player');
@@ -56,7 +59,7 @@ function Setup({ items }: { items: readonly MediaItem[] }) {
       footer={
         <>
           <Txt kind="caption" color="ink2" center>
-            {t('player:s15.perRound', { duration: formatLength(roundMs(items.length, seconds)) })}
+            {round === null ? t('player:s15.manualNote') : t('player:s15.perRound', { duration: formatLength(round) })}
           </Txt>
           {noPhotos ? <Button full label={t('actions.chooseAnotherTv')} onPress={openTvPicker} /> : connected ? <Button full icon="play" label={t('player:s15.start')} onPress={start} /> : <Button full icon="tv" label={t('actions.chooseTv')} onPress={start} />}
         </>
@@ -65,7 +68,7 @@ function Setup({ items }: { items: readonly MediaItem[] }) {
       <Pile items={items} />
       {noPhotos ? <Note tone="warning" icon="info" text={t('player:iphone.airplayPhotos')} style={styles.note} /> : null}
       <Txt style={styles.label}>{t('player:s15.timePerPhoto')}</Txt>
-      <Chips wrap label={t('player:s15.timePerPhoto')} items={PHOTO_SECONDS.map((value) => ({ value, label: t('player:s15.seconds', { seconds: value }) }))} value={seconds} onChange={setSeconds} style={styles.chips} />
+      <Chips wrap label={t('player:s15.timePerPhoto')} items={secondsChips()} last={manualChip()} value={seconds} onChange={setSeconds} style={styles.chips} />
       <SwitchRow title={t('player:s12.shuffle')} value={shuffle} onChange={setShuffle} style={styles.switch} />
       <SwitchRow title={t('player:s12.repeat')} value={repeat} onChange={setRepeat} style={styles.switch} />
       <MusicCard music={music} onChange={() => chooseMusic(music, setMusic)} />
@@ -90,9 +93,16 @@ function Pile({ items }: { items: readonly MediaItem[] }) {
   );
 }
 
+/**
+ * "Choose music" under the name rather than beside it: big text, or a 320 dp phone, where "Background music" would have
+ * some 75 dp beside the button and break inside the word ("Backgr / ound", emulator 18/12).
+ */
+export const musicButtonBelow = (width: number, stacked: boolean) => stacked || width < 360;
+
 function MusicCard({ music, onChange }: { music: ChosenMusic | null; onChange: () => void }) {
   const c = useColors();
-  const { stacked } = useLayoutInfo();
+  const { width, stacked: big } = useLayoutInfo();
+  const stacked = musicButtonBelow(width, big);
   const first = music?.items[0];
   const change = <Button size="sm" kind="text" label={t(first ? 'actions.change' : 'player:s15.chooseMusic')} onPress={onChange} />;
   return (

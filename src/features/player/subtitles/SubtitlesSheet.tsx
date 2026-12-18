@@ -1,17 +1,18 @@
 /** S-17 "Subtitles" (product.md §5), opened from S-12. Choosing goes to the TV at once; the film goes on where it was. */
 import { getDocumentAsync } from 'expo-document-picker';
 import { useEffect, useRef, useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 
 import { db, getSettings, useLive, type AppSettings } from '@/db';
 import { t } from '@/i18n';
 import type { MediaItem, MediaProfile } from '@/media/types';
 import { cast, useCast, type CaptionChoice } from '@/state';
-import { Divider, Note, OptionRow, Overline, RADIUS, Segmented, Sheet, Spinner, StepperRow, Txt, useLayoutInfo } from '@/ui';
+import { Divider, Icon, Note, OptionRow, Overline, RADIUS, Segmented, Sheet, Spinner, StepperRow, Txt, useLayoutInfo } from '@/ui';
 
 import { activeCaption, filesNextTo, MAX_OFFSET, offsetText, trackName, whyNotFile, whyNotTrack, type ActiveCaption, type SubtitleFile } from './tracks';
 
-const SCENE = require('../../../../assets/test-tv/scene.jpg') as number;
+/** A family at the beach: what the TV could be showing under the letters. */
+const SCENE = require('../../../../assets/test-tv/preview.jpg') as number;
 /** Each press would load the film again: only the last one is sent. */
 const SETTLE_MS = 800;
 /** The file is read before it plays; when that failed there is nothing more to wait for. */
@@ -167,7 +168,12 @@ export function SubtitlesView({ profile, reading, files, looking, active, dlna, 
           />
         ))}
       </View>
-      <OptionRow icon="folder" label={t('player:s17.chooseFile')} onPress={on.pick} />
+      <Pressable accessibilityRole="button" accessibilityLabel={t('player:s17.chooseFile')} onPress={on.pick} style={({ pressed }) => [styles.choose, { opacity: pressed ? 0.6 : 1 }]}>
+        <Icon name="folder" size={22} color="accent" />
+        <Txt weight={600} color="accent">
+          {t('player:s17.chooseFile')}
+        </Txt>
+      </Pressable>
       {problem ? <Note tone="error" icon="warn" text={problem} live style={styles.note} /> : null}
       {dlna ? <Note tone="warning" text={t('player:s17.dlnaNote')} style={styles.note} /> : null}
       {active.on === 'off' ? null : (
@@ -235,7 +241,7 @@ function Look({ style, onChange }: { style: Style; onChange: (s: Style) => void 
         <Image source={SCENE} style={styles.scene} />
         <View style={[styles.line, { backgroundColor: BEHIND[style.background] }]}>
           <Txt weight={600} maxFontSizeMultiplier={1} style={[styles.sample, { fontSize: PREVIEW[style.size], lineHeight: PREVIEW[style.size] * 1.35 }, style.background === 'none' && styles.outlined]}>
-            {t('player:s12.subtitles')}
+            {t('player:s17.sample')}
           </Txt>
         </View>
       </View>
@@ -259,6 +265,7 @@ const styles = StyleSheet.create({
   choice: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingLeft: 24, paddingRight: 16, paddingVertical: 4 },
   choiceStacked: { flexDirection: 'column', alignItems: 'flex-start' },
   preview: { height: 96, marginHorizontal: 16, marginTop: 12, marginBottom: 8, borderRadius: RADIUS.field, overflow: 'hidden', justifyContent: 'flex-end', alignItems: 'center' },
+  choose: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52, paddingHorizontal: 24, paddingVertical: 6 },
   scene: { ...StyleSheet.absoluteFill, width: '100%', height: '100%', resizeMode: 'cover' },
   line: { marginBottom: 10, borderRadius: 4, paddingHorizontal: 8, paddingVertical: 2 },
   sample: { color: '#FFFFFF' },

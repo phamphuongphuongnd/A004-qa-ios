@@ -114,10 +114,14 @@ export function MediaGrid({ items, sort, signs, selection, onPress, onEnd, heade
         onEndReached={onEnd}
         onEndReachedThreshold={2}
         onViewableItemsChanged={look}
+        // Rows are drawn ~2 screens ahead (default 250): a fast fling meets pictures already asked for, not empty cells. qa/l1/grid-perf.py measures it.
+        drawDistance={DRAW_AHEAD}
       />
     </View>
   );
 }
+/** dp. */
+const DRAW_AHEAD = 800;
 const keyOf = (r: GridRow) => r.key;
 const NEW_ON_TOP = { autoscrollToTopThreshold: 40 };
 const typeOf = (r: GridRow) => r.type;

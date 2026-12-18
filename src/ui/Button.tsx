@@ -50,10 +50,14 @@ export interface ButtonProps extends Blocked {
   /** md 52 high · sm 40 to see, 48 to touch · lg = "Yes" / "No" of S-22. */
   size?: keyof typeof SIZES;
   icon?: IconName;
+  /** After the words instead of before them: "+10 s" with the arrow that goes on. */
+  iconEnd?: IconName;
   /** Work in progress: a spinner in place of the icon, taps ignored. Change `label` too: "Connecting…". */
   busy?: boolean;
   /** As wide as its parent. */
   full?: boolean;
+  /** Where icon and words stand in a button wider than they are: start = at the left, over a list ("Cast all" of S-08). */
+  align?: 'start' | 'center';
   /** Spoken, when the label alone is not enough: "Remove Beach day.mp4". */
   a11yLabel?: string;
   style?: StyleProp<ViewStyle>;
@@ -61,13 +65,14 @@ export interface ButtonProps extends Blocked {
 }
 
 /** Grows with the text; the label goes on two lines rather than being cut. */
-export function Button({ label, onPress, kind = 'primary', size = 'md', icon, busy, full, a11yLabel, style, testID, ...blocked }: ButtonProps) {
+export function Button({ label, onPress, kind = 'primary', size = 'md', icon, iconEnd, busy, full, align = 'center', a11yLabel, style, testID, ...blocked }: ButtonProps) {
   const c = useColors();
   const { bg, fg } = LOOK[kind];
   const { icon: iconSize, ...box } = SIZES[size];
   const words = size === 'sm' ? 'label' : 'button';
   // `Label` keeps empty room beside the words: the icon moves into it, 8 from the first letter.
-  const beside = { marginRight: 8 - slackPad(label, typeOf(words).fontSize, useWindowDimensions().fontScale) / 2 };
+  const gap = 8 - slackPad(label, typeOf(words).fontSize, useWindowDimensions().fontScale) / 2;
+  const beside = { marginRight: gap };
   return (
     <Pressable
       testID={testID}
@@ -75,11 +80,16 @@ export function Button({ label, onPress, kind = 'primary', size = 'md', icon, bu
       {...pressProps(blocked, busy ? undefined : onPress, { busy: !!busy })}
       style={({ pressed }) => [styles.hit, full && styles.full, { opacity: blocked.disabled ? 0.45 : pressed ? 0.75 : 1 }, style]}
     >
-      <View style={[styles.pill, box, bg === 'none' && size !== 'md' && styles.tight, { backgroundColor: c[bg] }]}>
+      <View style={[styles.pill, box, bg === 'none' && size !== 'md' && styles.tight, align === 'start' && styles.start, { backgroundColor: c[bg] }]}>
         {busy || icon ? <View style={beside}>{busy ? <Spinner size={iconSize} color={fg} /> : icon ? <Icon name={icon} size={iconSize} color={fg} width={2} /> : null}</View> : null}
         <Label kind={words} color={fg}>
           {label}
         </Label>
+        {iconEnd ? (
+          <View style={{ marginLeft: gap }}>
+            <Icon name={iconEnd} size={iconSize} color={fg} width={2} />
+          </View>
+        ) : null}
       </View>
     </Pressable>
   );
@@ -121,8 +131,12 @@ export function IconButton({ icon, label, onPress, size = 24, box = HIT, color, 
   );
 }
 
-/** Wide enough for "Touchpad" at this text size: with big text two stand beside each other, not four with broken words. */
-const toolWidth = (fontScale: number) => (fontScale > 1.15 ? Math.min(140, Math.round(66 * fontScale)) : 72);
+/**
+ * Wide enough for "Touchpad" and "End of current item" at this text size (toolRow.test.tsx measures every label): with big text two stand beside each other, not four with broken words.
+ * Used as `minWidth`: React Native keeps the `flexBasis` a view had first, so after a change of the text size with the
+ * screen open the row still broke its lines for small text ("Subtitle-s" in S-12, L6 17/12).
+ */
+const toolWidth = (fontScale: number) => Math.min(140, Math.max(72, Math.ceil(69 * fontScale)));
 
 export interface ToolButtonProps extends Blocked {
   icon: IconName;
@@ -144,7 +158,7 @@ export function ToolButton({ icon, label, onPress, on, plate, disabled, why, tes
       testID={testID}
       accessibilityLabel={label}
       {...pressProps({ disabled, why }, onPress, on === undefined ? undefined : { selected: on })}
-      style={({ pressed }) => [styles.tool, { flexBasis: toolWidth(fontScale), opacity: disabled ? 0.4 : pressed ? 0.6 : 1 }]}
+      style={({ pressed }) => [styles.tool, { minWidth: toolWidth(fontScale), opacity: disabled ? 0.4 : pressed ? 0.6 : 1 }]}
     >
       {/* key: see TabBar.tsx */}
       <View key={on ? 'on' : 'off'} style={[styles.center, plate ? styles.plate : styles.toolIcon, { backgroundColor: on ? c.accentSoft : plate ? c.surface2 : c.none }]}>
@@ -167,10 +181,11 @@ const styles = StyleSheet.create({
   full: { alignSelf: 'stretch' },
   pill: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 6 },
   tight: { paddingHorizontal: 6 },
+  start: { justifyContent: 'flex-start' },
   center: { alignItems: 'center', justifyContent: 'center' },
   dot: { position: 'absolute', bottom: 6, width: 4, height: 4, borderRadius: 2 },
   tools: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-around', rowGap: 8 },
-  tool: { flexGrow: 1, flexShrink: 1, minWidth: HIT, minHeight: 60, alignItems: 'center', gap: 5 },
+  tool: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: 60, alignItems: 'center', gap: 5 },
   toolIcon: { width: 52, height: 36, borderRadius: 18 },
   plate: { width: 48, height: 40, borderRadius: 14 },
 });

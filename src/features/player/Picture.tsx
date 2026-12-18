@@ -6,6 +6,7 @@ import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { t } from '@/i18n';
 import type { MediaItem } from '@/media/types';
 import { hasNext } from '@/queue/queue';
+import { openAppSettings } from '@/services/phoneSettings';
 import { router } from '@/services/router';
 import { cast, playerView, useCast, useNextItemIn, type PlayerView } from '@/state';
 import { Button, goToTab, Icon, kindIcon, Note, openTvPicker, RADIUS, SHADOW, Spinner, togglePlay, Txt, useColors, useLayoutInfo, type ColorName, type IconName } from '@/ui';
@@ -20,10 +21,11 @@ export function Picture({ item }: { item: MediaItem }) {
   const next = useCast((s) => hasNext(s.queue));
   // While the connection is being mended, nothing else about the film matters.
   const words = problem && view !== 'reconnecting' && view !== 'connecting' ? problemWords(problem, next) : null;
+  const battery = useCast((s) => s.batteryHint);
   return (
     <View style={styles.area}>
       <Strips view={view} />
-      {words ? <ProblemCard words={words} /> : view === 'finished' ? <FinishedCard /> : view === 'stoppedOnTv' ? <StoppedCard /> : <Art item={item} view={view} />}
+      {words ? <ProblemCard words={words} /> : battery ? <BatteryCard /> : view === 'finished' ? <FinishedCard /> : view === 'stoppedOnTv' ? <StoppedCard /> : <Art item={item} view={view} />}
     </View>
   );
 }
@@ -142,18 +144,31 @@ function FinishedCard() {
   );
 }
 
+/** The phone ended the app in the middle of the last film. Said once. */
+function BatteryCard() {
+  const done = () => cast().batteryHintDone();
+  return (
+    <Card icon="battery" color="warning" title={t('player:battery.title')} body={t('player:battery.body')}>
+      <Button
+        size="sm" label={t('player:battery.fix')}
+        onPress={() => {
+          done();
+          void openAppSettings();
+        }}
+      />
+      <Button size="sm" kind="secondary" label={t('actions.notNow')} onPress={done} />
+    </Card>
+  );
+}
+
 /** Not an error: somebody used the TV's own remote, or another phone. */
 function StoppedCard() {
   return (
     <Card icon="tv" color="ink2" title={t('player:s12.takenOver')}>
-      <Button size="sm" label={t('player:s12.playAgain')} onPress={playAgain} />
+      <Button size="sm" label={t('player:s12.playAgain')} onPress={() => void cast().playAgain()} />
       <Button size="sm" kind="secondary" label={t('actions.chooseAnotherTv')} onPress={openTvPicker} />
     </Card>
   );
-}
-/** On the same TV, without asking for one: the session may be gone. */
-export function playAgain(): void {
-  if (cast().play() === 'needsTv') void cast().reconnect();
 }
 
 // ---------------------------------------------------------------- the picture itself
@@ -172,12 +187,13 @@ export function ratioOf(item: Pick<MediaItem, 'kind' | 'width' | 'height'>): num
 
 /** Photos of the phone in full; what lies on a server only as its small picture. */
 const sourceOf = (item: MediaItem) => (item.kind === 'photo' && /^(content|file|ph):/.test(item.uri) ? item.uri : item.thumbUri);
-const COVER_MAX = 320;
+/** Covers: 256 on a phone, as in the mockup; more where there is room. */
+const COVER_MAX = { phone: 256, tablet: 400 };
 const MARGIN = 12;
 
 function Art({ item, view }: { item: MediaItem; view: PlayerView }) {
   const c = useColors();
-  const { width, height } = useLayoutInfo();
+  const { width, height, medium, stacked } = useLayoutInfo();
   const [box, setBox] = useState({ width: width - 2 * MARGIN, height: Math.round(height * 0.34) });
   const measured = useRef(false);
   const onLayout = (e: LayoutChangeEvent) => {
@@ -185,29 +201,37 @@ function Art({ item, view }: { item: MediaItem; view: PlayerView }) {
     if (!measured.current || Math.abs(w - box.width) > 1 || Math.abs(h - box.height) > 1) setBox({ width: w, height: h });
     measured.current = true;
   };
-  const limit = item.kind === 'audio' ? Math.min(COVER_MAX, box.width) : box.width;
+  // Big text or a narrow window: the page scrolls, and the picture must not shrink to a stamp.
+  const floor = stacked || width < 360 ? Math.round(Math.min(width - 2 * MARGIN, 360) * 0.56) : 104;
+  const limit = item.kind === 'audio' ? Math.min(medium ? COVER_MAX.tablet : COVER_MAX.phone, box.width) : box.width;
   const size = fitInside(ratioOf(item), limit, box.height);
   const swipe = usePhotoSwipe(item.kind === 'photo');
-  const uri = sourceOf(item);
+  // MediaStore gives an album-art address to every song, cover or not: a picture that cannot be loaded gives way to the icon.
+  const [failed, setFailed] = useState<string | null>(null);
+  const found = sourceOf(item);
+  const uri = found && found !== failed ? found : undefined;
   const waiting = view === 'loading' || view === 'connecting';
   return (
-    <View onLayout={onLayout} {...swipe} style={styles.art}>
-      <View testID="art" style={[styles.frame, size, { backgroundColor: c.surface2, boxShadow: SHADOW.stage }]}>
-        {uri ? (
-          <Image source={{ uri }} placeholder={item.thumbUri ? { uri: item.thumbUri } : undefined} placeholderContentFit="cover" recyclingKey={item.key} contentFit="cover" accessible={false} transition={200} style={StyleSheet.absoluteFill} />
-        ) : (
-          <Icon name={kindIcon(item.kind)} size={Math.min(64, size.height / 2)} color="ink3" width={1.4} />
-        )}
-        {waiting ? (
-          <Late ms={item.kind === 'photo' ? 1500 : 0}>
-            <View accessibilityLiveRegion="polite" style={[StyleSheet.absoluteFill, styles.waiting, { backgroundColor: c.scrim }]}>
-              <Spinner size={32} color="onPhoto" />
-              <Txt kind="label" color="onPhoto" center>
-                {t(view === 'loading' ? 'player:s12.loading' : 'tvButton.connecting')}
-              </Txt>
-            </View>
-          </Late>
-        ) : null}
+    <View onLayout={onLayout} {...swipe} style={[styles.art, { minHeight: floor, flexBasis: floor }]}>
+      {/* Out of the flow: its size must not hold its own place open. */}
+      <View style={[StyleSheet.absoluteFill, styles.center]}>
+        <View testID="art" style={[styles.frame, size, { backgroundColor: c.surface2, boxShadow: SHADOW.stage }]}>
+          {uri ? (
+            <Image source={{ uri }} placeholder={item.thumbUri ? { uri: item.thumbUri } : undefined} placeholderContentFit="cover" recyclingKey={item.key} onError={() => setFailed(uri)} contentFit="cover" accessible={false} transition={200} style={StyleSheet.absoluteFill} />
+          ) : (
+            <Icon name={kindIcon(item.kind)} size={Math.min(64, size.height / 2)} color="ink3" width={1.4} />
+          )}
+          {waiting ? (
+            <Late ms={item.kind === 'photo' ? 1500 : 0}>
+              <View accessibilityLiveRegion="polite" style={[StyleSheet.absoluteFill, styles.waiting, { backgroundColor: c.scrim }]}>
+                <Spinner size={32} color="onPhoto" />
+                <Txt kind="label" color="onPhoto" center>
+                  {t(view === 'loading' ? 'player:s12.loading' : 'tvButton.connecting')}
+                </Txt>
+              </View>
+            </Late>
+          ) : null}
+        </View>
       </View>
     </View>
   );
@@ -229,7 +253,8 @@ const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
   area: { flexGrow: 1, gap: 8, paddingBottom: 12 },
   strip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 44, borderRadius: RADIUS.field, marginHorizontal: 16, paddingHorizontal: 14, paddingVertical: 8 },
-  art: { flexGrow: 1, flexBasis: 104, minHeight: 104, marginHorizontal: MARGIN, alignItems: 'center', justifyContent: 'center' },
+  art: { flexGrow: 1, marginHorizontal: MARGIN },
+  center: { alignItems: 'center', justifyContent: 'center' },
   frame: { borderRadius: 24, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   waiting: { alignItems: 'center', justifyContent: 'center', gap: 10, padding: 8 },
   message: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16 },

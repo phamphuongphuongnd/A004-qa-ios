@@ -3,14 +3,14 @@ import { FlashList } from '@shopify/flash-list';
 import { useCallback, useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { checkPlaylistName, clearRecents, createPlaylist, db, listPlaylists, listRecents, PLAYLIST_NAME_MAX, useLive, type PlaylistSummary } from '@/db';
+import { checkPlaylistName, clearRecents, createPlaylist, db, listPlaylists, listRecents, useLive, type PlaylistSummary } from '@/db';
 import { playlistNameError, useItemSheets } from '@/features/library/itemSheets';
 import { useFront } from '@/features/library/useLibraryList';
 import { useStable } from '@/features/library/useStable';
 import { t } from '@/i18n';
 import type { MediaItem } from '@/media/types';
 import { router } from '@/services/router';
-import { Button, cardColumns, cellWidth, CoverCard, Dialog, goToTab, kindIcon, MediaRow, NameDialog, NewCard, SectionTitle, showToast, useBottomSpace } from '@/ui';
+import { Button, cardColumns, cellWidth, CoverCard, Dialog, goToTab, kindIcon, MediaRow, NewCard, PlaylistNameDialog, SectionTitle, showToast, useBottomSpace } from '@/ui';
 
 import { Favorites } from './Favorites';
 import { Frame, Measured, Nothing, SavedViewContext, type SavedView } from './Frame';
@@ -80,11 +80,10 @@ function Playlists() {
           )
         }
       </Frame>
-      <NameDialog
+      <PlaylistNameDialog
         visible={naming}
         title={t('saved:newPlaylist')}
         confirmLabel={t('actions.create')}
-        maxLength={PLAYLIST_NAME_MAX}
         check={(name) => playlistNameError(checkPlaylistName(db, name))}
         onCancel={() => setNaming(false)}
         onConfirm={(name) => {
@@ -113,7 +112,7 @@ function Recent() {
   const more = useStable(sheets.menu);
   return (
     <>
-      <Frame>
+      <Frame narrow>
         {(chips) =>
           rows.length ? (
             <FlashList

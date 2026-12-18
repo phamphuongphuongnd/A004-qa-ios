@@ -16,7 +16,7 @@ import { getSetting, setSettings } from '@/db/repos/settings';
 import type { FormatCheck, MediaItem } from '@/media/types';
 import type { WifiState } from '@/net/types';
 import type { MediaCommand, NowPlayingInfo } from '@/playback/types';
-import { pausePhoto, photoLeftMs, photoShownMs, resumePhoto, setPhotoSeconds, startPhoto, type PhotoTimer } from '@/queue/photoTimer';
+import { isManual, pausePhoto, photoLeftMs, photoShownMs, resumePhoto, setPhotoSeconds, startPhoto, type PhotoSeconds, type PhotoTimer } from '@/queue/photoTimer';
 import {
   addToQueue, createQueue, currentEntry, EMPTY_QUEUE, goTo, hasNext, indexOfEntry, moveEntry, nextIndex, nextRepeat, playNext, previousStep,
   removeEntry, restoreEntry, setRepeat, setShuffle, type Added, type Queue, type QueueEntry, type Removed, type Repeat,
@@ -127,6 +127,8 @@ interface Link {
   serverDue: boolean;
   wifiUp: boolean;
   reconnectTimer: unknown;
+  /** `clock.now()` when the TV went silent: the date, which goes on while the app sleeps in the background. */
+  silentAt: number | null;
 }
 
 /** Chosen by the user, not playing yet: waiting for a TV, for the format to be read, or for an answer. */
@@ -457,6 +459,8 @@ export class CastController {
   /** Time of the photo on the TV: 0…1, and whether it runs. null = no slideshow photo (S-16 bar). */
   photoNow(): { part: number; running: boolean } | null {
     if (!this.photo) return null;
+    // Manual: nothing counts down; the piece of the photo on the TV is full.
+    if (isManual(this.photo)) return { part: 1, running: false };
     const now = this.deps.clock.mono();
     return { part: Math.min(1, photoShownMs(this.photo, now) / Math.max(1, this.photo.totalMs)), running: this.photo.since !== null };
   }
@@ -484,7 +488,7 @@ export class CastController {
     const link: Link = {
       session, deviceId, closed: false, off: [], releaseKeys: null, want: nothing(), busy: false,
       volume: { want: null, muted: null, busy: false, echoUntil: 0 }, pauseEchoUntil: 0, seekEcho: null, served: [], fetchedUrls: new Set(),
-      baseUrl: address?.baseUrl ?? null, ip: address?.ip, serverDue: false, networkId, wifiUp: true, reconnectTimer: null,
+      baseUrl: address?.baseUrl ?? null, ip: address?.ip, serverDue: false, networkId, wifiUp: true, reconnectTimer: null, silentAt: null,
     };
     this.link = link;
     const state = session.getState();
@@ -923,8 +927,9 @@ export class CastController {
     const { item } = order.entry;
     const now = this.deps.clock.mono();
     if (item.kind === 'photo') {
-      // The phone's timer moves photos on; TVs report anything from "playing" to "finished" for them.
-      if (s.player === 'failed') this.fail(link, order, new TargetError(s.error ?? 'unknown'));
+      // The phone's timer moves photos on; TVs report anything from "playing" to "finished" for them. Once the TV has read
+      // the photo, a "failed" of its player is about the player: a DLNA load that "never started" after 30 s (Kodi).
+      if (s.player === 'failed') return void (order.shown || this.fail(link, order, new TargetError(s.error ?? 'unknown')));
       else if (s.player !== 'loading') this.checkShown(link, order);
       return;
     }
@@ -1005,13 +1010,16 @@ export class CastController {
 
   // ---------------------------------------------------------------- photos (§3.3)
 
-  /** A photo is "on the TV" once the TV took it AND read the file to its end (or read some of it and says it shows it). */
+  /**
+   * A photo is "on the TV" once the TV took it AND asked our server for its file, whole or not (§3.7: not the TV's word
+   * alone). What the TV says about its player does not count for a photo, nor any position: Kodi draws photos outside its
+   * player, which stays "loading" or STOPPED at 0 (A13 + Kodi, 18/12).
+   */
   private checkShown(link: Link, order: Order): void {
     if (order.entry.item.kind !== 'photo' || order.shown || !order.accepted || this.snap.phase !== 'connected') return;
     if (this.snap.status !== 'loading') return; // given up meanwhile
     const url = order.prepared!.url;
-    const player = link.session.getState().player;
-    if (url !== '' && !link.fetchedUrls.has(url) && !(order.fetched && player !== 'loading' && player !== 'buffering')) return;
+    if (url !== '' && !order.fetched && !link.fetchedUrls.has(url)) return;
     order.shown = true;
     this.failures = 0;
     this.skipHandle = this.clear(this.skipHandle);
@@ -1026,7 +1034,7 @@ export class CastController {
   private armPhoto(): void {
     const { clock } = this.deps;
     this.photoHandle = this.clear(this.photoHandle);
-    if (!this.photo || this.photo.since === null) return;
+    if (!this.photo || this.photo.since === null || isManual(this.photo)) return;
     this.photoHandle = clock.setTimeout(() => {
       this.photoHandle = null;
       if (!this.photo || !this.order || this.endIfSleepDue()) return;
@@ -1219,6 +1227,7 @@ export class CastController {
     this.photoHandle = this.clear(this.photoHandle);
     this.forgiveNetworkFailure();
     this.set({ phase: 'reconnecting' });
+    link.silentAt = clock.now();
     link.reconnectTimer = clock.setTimeout(() => {
       if (!link.closed) this.end('lost');
     }, LOST_MS);
@@ -1228,6 +1237,11 @@ export class CastController {
     if (!link.wifiUp || link.session.getState().connection !== 'connected') return;
     this.deps.clock.clearTimeout(link.reconnectTimer);
     link.reconnectTimer = null;
+    const silent = link.silentAt === null ? 0 : this.deps.clock.now() - link.silentAt;
+    link.silentAt = null;
+    // Gone longer than a dropout: E-04, and only "Reconnect" sends anything again. In the background the timer above does
+    // not run, and the TV may come back hours later: it showed the photo of then, unasked (A13 and Kodi, 18/12 09:39).
+    if (silent > LOST_MS) return this.end('lost');
     this.set({ phase: 'connected' });
     void this.resync(link, true);
   }
@@ -1353,7 +1367,8 @@ export class CastController {
     const { status } = this.snap;
     const { item } = order.entry;
     if (item.kind === 'photo') {
-      if (!order.shown && now - Math.max(order.movedAt, order.fetchAt) >= STALL_MS) this.stalled(order);
+      // Only whether the TV asked for the file: a photo has no position.
+      if (!order.shown && now - order.fetchAt >= STALL_MS) this.stalled(order);
       return;
     }
     if (status !== 'playing' && status !== 'buffering' && status !== 'loading') return;
@@ -1485,9 +1500,19 @@ export class CastController {
   /** Next, "Skip". false = there is none. */
   next(): boolean {
     const at = nextIndex(this.snap.queue, 'skip');
-    if (at === null) return false;
+    if (at === null) {
+      // Manual: the last photo stays until Next, which ends the slideshow as the time would.
+      if (!this.manualPhotoUp() || !this.order) return false;
+      this.onEnded(this.order);
+      return true;
+    }
     this.goToIndex(at);
     return true;
+  }
+
+  /** A photo of a slideshow on Manual is up: Next is the only way on, even from the last one. */
+  private manualPhotoUp(): boolean {
+    return !!this.photo && isManual(this.photo) && this.order?.entry.item.kind === 'photo' && this.snap.queue.entries.length > 1;
   }
 
   previous(): void {
@@ -1681,7 +1706,7 @@ export class CastController {
   /** "Start slideshow": the choices are remembered for the next one. */
   startSlideshow(items: readonly MediaItem[], o: { seconds: number; shuffle: boolean; repeat: boolean; music?: readonly MediaItem[]; startIndex?: number }): CastResult {
     this.safely('settings', () =>
-      setSettings(this.deps.db, { photoSeconds: o.seconds as 3 | 5 | 10 | 15 | 30 | 60, slideshowShuffle: o.shuffle, slideshowRepeat: o.repeat }),
+      setSettings(this.deps.db, { photoSeconds: o.seconds as PhotoSeconds, slideshowShuffle: o.shuffle, slideshowRepeat: o.repeat }),
     );
     return this.cast(items, { startIndex: o.startIndex, shuffle: o.shuffle, repeat: o.repeat ? 'all' : 'off', slideshow: { seconds: o.seconds, music: o.music } });
   }
@@ -1689,6 +1714,9 @@ export class CastController {
   setPhotoSeconds(seconds: number): void {
     this.set({ photoSeconds: seconds });
     if (!this.photo) return;
+    const now = this.deps.clock.mono();
+    // Off Manual: the time starts now, not from when the photo came, which may be minutes ago.
+    if (isManual(this.photo)) this.photo = this.photo.since === null ? { ...this.photo, shownMs: 0 } : { ...this.photo, shownMs: 0, since: now };
     this.photo = setPhotoSeconds(this.photo, seconds);
     this.armPhoto();
   }
@@ -1739,7 +1767,7 @@ export class CastController {
   private itemLeftMs(): number | null {
     const order = this.order;
     if (!order) return null;
-    if (order.entry.item.kind === 'photo') return this.photo ? photoLeftMs(this.photo, this.deps.clock.mono()) : null;
+    if (order.entry.item.kind === 'photo') return this.photo && !isManual(this.photo) ? photoLeftMs(this.photo, this.deps.clock.mono()) : null;
     return this.prog.durationMs ? Math.max(0, this.prog.durationMs - this.positionNow()) : null;
   }
   /** Minutes, "End of current item", or null = "Turn off". Needs a connected TV. */

@@ -6,7 +6,7 @@ import { getSetting, getSettings, setSettings } from '@/db/repos/settings';
 import type { FormatCheck } from '@/media/types';
 
 import { MediaError } from '../ports';
-import { playerView } from '../view';
+import { canGoNext, playerView } from '../view';
 import { APPLE, BEDROOM, list, LIVING, media, World } from '../testing/fakes';
 
 const SEC = 1000;
@@ -516,6 +516,68 @@ describe('§3.3 slideshow', () => {
     await w.wait(9000);
     expect([w.now, w.music.log]).toEqual(['p2', ['start:1', 'pause', 'resume']]);
   });
+
+  describe('Manual (owner decision 18/12): a photo moves on only with Previous / Next', () => {
+    it('stays however long; Next and Previous move; Next on the last photo ends the slideshow and its music', async () => {
+      await start({ seconds: 0, repeat: false, music: true });
+      await w.wait(10 * MIN);
+      expect([w.now, w.s.status, loads(), w.c.photoNow()]).toEqual(['p1', 'playing', ['p1'], { part: 1, running: false }]);
+      w.c.next();
+      await w.wait(MIN);
+      expect([w.now, loads()]).toEqual(['p2', ['p1', 'p2']]);
+      w.c.previous();
+      await w.wait(MIN);
+      expect(w.now).toBe('p1');
+      w.c.next();
+      await w.wait(500);
+      w.c.next();
+      await w.wait(MIN);
+      expect([w.now, w.s.status, canGoNext(w.s), w.music.log]).toEqual(['p3', 'playing', true, ['start:2']]);
+      expect(w.c.next()).toBe(true);
+      await w.wait(500);
+      expect([w.s.status, w.music.log]).toEqual(['finished', ['start:2', 'stop']]);
+      expect(canGoNext(w.s)).toBe(false);
+    });
+
+    it('with Repeat, Next on the last photo goes to the first; a paused photo stays paused', async () => {
+      await start({ seconds: 0 });
+      for (const at of ['p2', 'p3', 'p1']) {
+        w.c.next();
+        await w.wait(MIN);
+        expect(w.now).toBe(at);
+      }
+      w.c.pause();
+      w.c.next();
+      await w.wait(MIN);
+      expect([w.now, w.s.status]).toEqual(['p2', 'paused']);
+    });
+
+    it('in a queue with a video: the video still goes on by itself at its end, the photo after it waits', async () => {
+      await w.connect();
+      w.c.cast([media('p1', 'photo'), media('v', 'video', 8000), media('p2', 'photo')], { startIndex: 0, slideshow: { seconds: 0, music: list('m', 'audio') } });
+      await w.wait(MIN);
+      expect(w.now).toBe('p1');
+      w.c.next();
+      await w.wait(9000);
+      expect(w.now).toBe('p2');
+      await w.wait(5 * MIN);
+      expect([w.now, w.s.status, w.music.log]).toEqual(['p2', 'playing', ['start:1', 'pause', 'resume']]);
+    });
+
+    it('is remembered (S-15); S-16 Speed from Manual counts from the moment it is chosen, and back to Manual holds', async () => {
+      await start({ seconds: 0 });
+      expect(getSettings(w.db).photoSeconds).toBe(0);
+      await w.wait(MIN);
+      w.c.setPhotoSeconds(5);
+      await w.wait(4000);
+      expect(w.now).toBe('p1');
+      await w.wait(1500);
+      expect(w.now).toBe('p2');
+      w.c.setPhotoSeconds(0);
+      await w.wait(MIN);
+      expect([w.now, w.s.photoSeconds, getSettings(w.db).photoSeconds]).toEqual(['p2', 0, 0]);
+    });
+  });
 });
 
 describe('§3.4 format warnings', () => {
@@ -649,6 +711,24 @@ describe('§3.7 connection', () => {
     await w.wait(1000);
     expect([w.now, w.s.status]).toEqual(['b', 'playing']);
     expect(w.tv.loads[0]!.startMs).toBeGreaterThan(57_000);
+  });
+
+  it('§3.7 a TV that comes back after more than 60 s while the app was in the background: nothing goes to it by itself', async () => {
+    await w.connect();
+    w.c.startSlideshow(list('p1 p2 p3', 'photo'), { seconds: 5, shuffle: false, repeat: true, startIndex: 0 });
+    await w.wait(2400);
+    const first = w.tv;
+    const sent = () => first.log.filter((l) => l.startsWith('load:'));
+    w.tv.emit({ connection: 'reconnecting' }); // the TV is switched off
+    w.clock.freeze(21 * 60_000); // the app sits in the background: no timer of it runs
+    w.tv.emit({ connection: 'connected', player: 'idle' }); // the TV is on again and answers
+    await w.wait(5000);
+    expect([w.s.phase, w.s.problem?.code, sent()]).toEqual(['disconnected', 'E-04', ['load:p1']]);
+    // Only the person sends it again.
+    w.c.cancelConnect();
+    void w.c.reconnect();
+    await w.wait(1000);
+    expect([w.s.phase, sent(), loads()]).toEqual(['connected', ['load:p1'], ['p1']]);
   });
 
   it('§3.7 Wi-Fi off and on, new address for the phone → file sent again from the new address', async () => {
@@ -863,6 +943,30 @@ describe('§3.7 connection', () => {
     expect(w.s.problem).toBeNull();
     await w.wait(6000);
     expect(w.s.problem!.code).toBe('E-09');
+  });
+
+  it('no E-09 for a photo the TV asked for, though its player says "loading" at 0 for ever (Kodi, A13 18/12): the slideshow goes on', async () => {
+    for (const n of ['p1', 'p2', 'p3']) w.cast.behaviours.set(n, 'kodiPhoto');
+    await w.connect();
+    w.c.startSlideshow(list('p1 p2 p3', 'photo'), { seconds: 5, shuffle: false, repeat: true, startIndex: 0 });
+    await w.wait(6000);
+    expect([w.now, w.s.status, w.s.problem]).toEqual(['p2', 'playing', null]);
+    await w.wait(MIN);
+    expect([w.s.status, w.s.problem]).toEqual(['playing', null]);
+    expect(loads().length).toBeGreaterThanOrEqual(12);
+  });
+
+  it('Kodi: a photo up for minutes (Manual, 60 s) has no error when its player gives up after 30 s', async () => {
+    for (const n of ['p1', 'p2']) w.cast.behaviours.set(n, 'kodiPhoto');
+    await w.connect();
+    w.c.startSlideshow(list('p1 p2', 'photo'), { seconds: 0, shuffle: false, repeat: true, startIndex: 0 });
+    await w.wait(2 * MIN);
+    expect([w.now, w.s.status, w.s.problem]).toEqual(['p1', 'playing', null]);
+    w.c.setPhotoSeconds(60);
+    await w.wait(50_000);
+    expect([w.now, w.s.problem]).toEqual(['p1', null]);
+    await w.wait(15_000);
+    expect([w.now, w.s.problem]).toEqual(['p2', null]);
   });
 
   it('E-09 a photo that never arrives does not hold the slideshow; three → stops', async () => {

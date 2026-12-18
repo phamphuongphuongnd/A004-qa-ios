@@ -37,7 +37,7 @@ jest.mock('@/db', () => {
   };
 });
 jest.mock('@/sources/library', () => ({ libraryAccess: async () => 'all' }));
-jest.mock('@/sources/files', () => ({ itemStillOpens: (i: MediaItem) => mockOpens(i) }));
+jest.mock('@/sources/files', () => ({ itemStillOpens: (i: MediaItem) => mockOpens(i), itemStillKnown: async () => 'unknown' }));
 jest.mock('@/sources/mediaServer', () => ({ mediaServers: {} }));
 jest.mock('@/sources/smb', () => ({ smb: {} }));
 jest.mock('@/media/probe', () => ({ probeMedia: async () => null }));

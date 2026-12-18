@@ -25,7 +25,9 @@ export class FakeClock implements Clock {
   now = () => this.wall;
   mono = () => this.t;
   setTimeout = (fn: () => void, ms: number) => {
-    this.timers.set(++this.seq, { at: this.t + Math.max(0, ms), fn });
+    // As in Hermes and Node: a wait past 2^31 − 1 ms (Infinity too) fires at once.
+    const wait = ms > 2_147_483_647 ? 1 : Math.max(0, ms || 0);
+    this.timers.set(++this.seq, { at: this.t + wait, fn });
     return this.seq;
   };
   clearTimeout = (h: unknown) => void this.timers.delete(h as number);
@@ -62,7 +64,8 @@ export class FakeClock implements Clock {
 const ALL: TargetCapabilities = { photo: true, video: true, audio: true, seek: true, volume: true, subtitles: 'styled', rotateVideo: false };
 
 /** What a file does on this TV. */
-export type Behaviour = 'ok' | 'unsupported' | 'black' | 'neverReads' | 'failsLater';
+/** `kodiPhoto`: draws the photo outside its player, which stays "loading" at 0; reads the file but not in one piece. */
+export type Behaviour = 'ok' | 'unsupported' | 'black' | 'neverReads' | 'failsLater' | 'kodiPhoto';
 
 export class FakeSession implements TargetSession {
   readonly capabilities: TargetCapabilities;
@@ -119,6 +122,12 @@ export class FakeSession implements TargetSession {
     if (this.state.connection === 'reconnecting') throw new TargetError('unreachable');
     if (what === 'unsupported') throw new TargetError('unsupported');
     this.playing = q;
+    if (what === 'kodiPhoto') {
+      if (q.url) this.w.server.read(q.url, false);
+      // As the DLNA session does when the player never leaves TRANSITIONING.
+      this.w.clock.setTimeout(() => this.playing === q && !this.ended && this.emit({ player: 'failed', error: 'timeout' }), 30_000);
+      return this.tick();
+    }
     if (what !== 'neverReads' && q.url) this.w.server.read(q.url);
     this.emit({ player: 'playing', positionMs: q.startMs, durationMs: q.durationMs });
     this.tick();
@@ -223,8 +232,9 @@ export class FakeServer implements FileServer {
     return () => this.subs.delete(l);
   }
   /** The TV reads the whole file. */
-  read(url: string) {
-    for (const l of [...this.subs]) l({ url, bytesSent: 1000, at: this.w.clock.now(), done: true });
+  /** `done: false` = the TV hung up half way, or reads in pieces and has not had the end yet. */
+  read(url: string, done = true) {
+    for (const l of [...this.subs]) l({ url, bytesSent: 1000, at: this.w.clock.now(), done });
   }
   openPage = () => {
     throw new Error('not used');
