@@ -1,7 +1,9 @@
 package com.mandaglobalvn.tvbeam.playback
 
+import android.app.ActivityManager
 import android.content.Context
 import android.media.AudioManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.Window
@@ -87,10 +89,27 @@ class TvbeamPlaybackModule : Module(), Casting.Listener, ExtraWindowEventListene
     /** Idempotent: an id that fired or was cleared is fine. */
     Function("clearTimer") { id: Int -> clearTimer(id) }
 
+    /**
+     * How the app's last run ended (Android 11+), for "Casting stops when the screen is off?" (U-01): `reason` is an
+     * ApplicationExitInfo.REASON_* number. null = not known.
+     */
+    Function("lastExit") { lastExit() }
+
     Function("setVolumeKeys") { on: Boolean ->
       volumeKeys.active = on
       if (on) main.post(::watchActivity)
     }
+  }
+
+  private fun lastExit(): Map<String, Any?>? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+    val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return null
+    val last = try {
+      manager.getHistoricalProcessExitReasons(context.packageName, 0, 1).firstOrNull()
+    } catch (_: Exception) {
+      null
+    } ?: return null
+    return mapOf("reason" to last.reason, "description" to last.description)
   }
 
   private fun setTimer(id: Int, ms: Long) {

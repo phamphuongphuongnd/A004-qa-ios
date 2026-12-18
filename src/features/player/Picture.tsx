@@ -10,6 +10,7 @@ import { openAppSettings } from '@/services/phoneSettings';
 import { router } from '@/services/router';
 import { cast, playerView, useCast, useNextItemIn, type PlayerView } from '@/state';
 import { Button, goToTab, Icon, kindIcon, Note, openTvPicker, RADIUS, SHADOW, Spinner, togglePlay, Txt, useColors, useLayoutInfo, type ColorName, type IconName } from '@/ui';
+import { smallPlaceholder } from '@/sources/thumbs';
 
 import { useIphoneNotes } from './useIphoneNotes';
 import { usePhotoSwipe } from './usePhotoSwipe';
@@ -217,7 +218,7 @@ function Art({ item, view }: { item: MediaItem; view: PlayerView }) {
       <View style={[StyleSheet.absoluteFill, styles.center]}>
         <View testID="art" style={[styles.frame, size, { backgroundColor: c.surface2, boxShadow: SHADOW.stage }]}>
           {uri ? (
-            <Image source={{ uri }} placeholder={item.thumbUri ? { uri: item.thumbUri } : undefined} placeholderContentFit="cover" recyclingKey={item.key} onError={() => setFailed(uri)} contentFit="cover" accessible={false} transition={200} style={StyleSheet.absoluteFill} />
+            <Image source={{ uri }} placeholder={smallPlaceholder(item.thumbUri)} placeholderContentFit="cover" recyclingKey={item.key} onError={() => setFailed(uri)} contentFit="cover" accessible={false} transition={200} style={StyleSheet.absoluteFill} />
           ) : (
             <Icon name={kindIcon(item.kind)} size={Math.min(64, size.height / 2)} color="ink3" width={1.4} />
           )}

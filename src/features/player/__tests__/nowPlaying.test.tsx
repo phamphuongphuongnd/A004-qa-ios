@@ -9,6 +9,7 @@ import { quickSheets } from '@/features/library/testing/screen';
 import { markTablesChanged } from '@/db/useLive';
 import type { MediaItem } from '@/media/types';
 import { createQueue } from '@/queue/queue';
+import { setThumbBase } from '@/sources/thumbs';
 import { noHost, noMedia, noMusic, noNetwork, noServer } from '@/startup/spares';
 import { cast, initCast, systemClock, type CastSnapshot, type Problem } from '@/state';
 import { byId, byLabel, draw, flat, nodesOf, tap, textOf, type Node } from '@/ui/testing';
@@ -326,4 +327,20 @@ it('a song whose cover cannot be loaded: the note stands in the frame, not an em
   await act(async () => pictures()[0]!.props.onError({ nativeEvent: { error: 'gone' } }));
   expect(pictures()).toHaveLength(0);
   expect(byId(d.all(), 'art')).toBeDefined();
+});
+
+it('Q1-03: a big photo of the phone is never its own placeholder (decoded at full size: 192 MB for 8000 × 6000)', async () => {
+  const big = { ...PHOTO, uri: 'content://media/external/images/media/5', thumbUri: 'content://media/external/images/media/5', width: 8000, height: 6000 };
+  const placeholders = async () => {
+    await set({ queue: queueOf(big) });
+    const d = await draw(<NowPlaying />);
+    const found = d.all().filter((n) => n.type === 'ViewManagerAdapter_ExpoImage' && n.props.recyclingKey === 'photo').map((n) => n.props.placeholder);
+    await d.unmount();
+    return found;
+  };
+  setThumbBase(null); // no small pictures (Android 7–9, a file from Files): none at all
+  expect(await placeholders()).toEqual([[]]);
+  setThumbBase('content://app.thumbs/');
+  expect(await placeholders()).toEqual([[{ uri: 'content://app.thumbs/photo/5' }]]);
+  setThumbBase(undefined);
 });

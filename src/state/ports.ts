@@ -83,6 +83,8 @@ export interface MusicPlayer {
   setVolume(volume: number): void;
   getState(): MusicState;
   subscribe(listener: () => void): () => void;
+  /** Play / Pause meant for the cast reached the music's own media session (a headset, the lock screen). */
+  onKeys?(listener: () => void): () => void;
 }
 
 export interface CastDeps {

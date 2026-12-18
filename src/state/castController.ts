@@ -31,7 +31,7 @@ import {
 
 import { supports, type CastOptions, type CastProgress, type CastPrompt, type CastResult, type CastSnapshot, type ConnectResult, type PlayStatus, type Problem, type ProblemCode } from './castTypes';
 import { MediaError, type CaptionChoice, type CastDeps, type PreparedMedia } from './ports';
-import { checkForTv, resumeAction } from './rules';
+import { checkForTv, endedByThePhone, resumeAction } from './rules';
 
 /** §3.7, E-09 */
 export const STALL_MS = 10_000;
@@ -193,6 +193,7 @@ export class CastController {
   private hostOn = false;
   private hostKey = '';
   private readonly offHost: () => void;
+  private readonly offMusicKeys: () => void;
 
   constructor(private readonly deps: CastDeps) {
     this.store = new QueueStore(deps.db);
@@ -202,6 +203,7 @@ export class CastController {
     };
     this.prog = { positionMs: 0, durationMs: undefined, atMono: deps.clock.mono(), running: false };
     this.offHost = deps.host.onCommand((c) => this.onHostCommand(c));
+    this.offMusicKeys = deps.music.onKeys?.(() => this.musicKeys()) ?? (() => undefined);
   }
 
   // ---------------------------------------------------------------- reading
@@ -283,7 +285,7 @@ export class CastController {
     this.safely('mark', () => {
       if (!getSetting(this.deps.db, 'castWasOn')) return;
       setSettings(this.deps.db, { castWasOn: false });
-      if (!getSetting(this.deps.db, 'batteryHintShown')) this.set({ batteryHint: true });
+      if (!getSetting(this.deps.db, 'batteryHintShown') && endedByThePhone(this.deps.host.lastExit?.())) this.set({ batteryHint: true });
     });
   }
 
@@ -297,6 +299,7 @@ export class CastController {
     this.flushQueue();
     if (this.link) this.closeLink(this.link, 'user');
     this.offHost();
+    this.offMusicKeys();
     for (const h of [this.tickHandle, this.saveHandle]) this.deps.clock.clearTimeout(h);
   }
 
@@ -1066,6 +1069,11 @@ export class CastController {
     this.safely('music', () => (play ? this.deps.music.resume() : this.deps.music.pause()));
   }
 
+  /** Play / Pause of a headset or the lock screen that reached the music instead of the cast (L-10). */
+  private musicKeys(): void {
+    if (this.musicOn !== 'off' && this.order) this.togglePlay();
+  }
+
   /** S-16 "Change music", while casting. `[]` = no music. Begins at once when a photo is showing. */
   setMusic(tracks: readonly MediaItem[]): void {
     if (!this.link) return;
@@ -1361,7 +1369,11 @@ export class CastController {
     this.saveIfDue();
   }
 
-  /** E-09: the TV says it plays, but the position stands still for 10 s or it never asked for the file. */
+  /**
+   * E-09: the TV says it plays, but the position stands still and it read nothing for 10 s, or it never asked for the
+   * file. A TV still reading is filling its buffer, whatever its player says: many say "playing" meanwhile (a film
+   * heavier than the Wi-Fi, A13 Q1-02).
+   */
   private watch(link: Link, order: Order, now: number): void {
     if (this.snap.problem) return;
     const { status } = this.snap;
@@ -1372,8 +1384,7 @@ export class CastController {
       return;
     }
     if (status !== 'playing' && status !== 'buffering' && status !== 'loading') return;
-    // While it fills its buffer, reading counts as life; once it says "playing", only the position does.
-    const alive = status === 'playing' ? order.movedAt : Math.max(order.movedAt, order.fetchAt);
+    const alive = Math.max(order.movedAt, order.fetchAt);
     if (now - alive >= STALL_MS) {
       const d = this.prog.durationMs;
       // Standing still at the very end: this TV does not say "finished".

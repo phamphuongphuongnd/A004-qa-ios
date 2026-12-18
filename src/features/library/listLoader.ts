@@ -93,14 +93,24 @@ export interface ListDeps {
   pause?: () => Promise<void>;
 }
 
+/**
+ * What was read so far for one list. The screen shows a beginning of it (`ListState.items`); reading ahead fills it without
+ * drawing anything: on a slow phone, adding 500 pictures to the grid while a finger flings it or a photo opens costs whole
+ * frames (P-01…P-03). The grid takes more only when its end comes near.
+ */
+interface Got {
+  reader: Reader;
+  items: readonly MediaItem[];
+}
+
 export class ListLoader {
   private state = EMPTY;
   private readonly listeners = new Set<() => void>();
-  private reader: Reader;
+  private got: Got;
   /** Counts up with every `load` and `stop`: an answer for an older one is dropped. */
   private run = 0;
   private opening: Promise<void> | null = null;
-  private appending: Promise<void> | null = null;
+  private fetching: Promise<boolean> | null = null;
   private readonly page: Page;
   private readonly pause: () => Promise<void>;
 
@@ -109,8 +119,8 @@ export class ListLoader {
     deps: ListDeps = {},
   ) {
     this.page = deps.page ?? libraryPage;
-    this.pause = deps.pause ?? (() => new Promise((done) => setTimeout(done, 16)));
-    this.reader = new Reader(lists, this.page);
+    this.pause = deps.pause ?? (() => new Promise((done) => setTimeout(done, AHEAD_PAUSE_MS)));
+    this.got = { reader: new Reader(lists, this.page), items: [] };
   }
 
   get = () => this.state;
@@ -124,9 +134,9 @@ export class ListLoader {
   }
 
   /**
-   * First call: the first page, then the rest in the background. Later (screen in front again, app opened again): looks
-   * whether anything changed and only then replaces the list, in one step and as long as it was: the grid must not jump
-   * under the finger. `force` = replace it in any case. Done = there is something to show.
+   * First call: the first page, then the rest is read in the background. Later (screen in front again, app opened again):
+   * looks whether anything changed and only then replaces the list, in one step and as long as it was: the grid must not
+   * jump under the finger. `force` = replace it in any case. Done = there is something to show.
    */
   load(force = false): Promise<void> {
     const run = ++this.run;
@@ -135,7 +145,7 @@ export class ListLoader {
         // A list that is already on screen stays there.
         if (run === this.run && this.state.status === 'loading') this.set({ status: 'failed' });
       })
-      .then(() => void this.readOn(run));
+      .then(() => void this.readAhead(run));
     return this.opening;
   }
 
@@ -151,44 +161,59 @@ export class ListLoader {
       items = items.concat(await reader.next(CHUNK));
       if (run !== this.run) return;
     }
-    this.reader = reader;
+    this.got = { reader, items };
     this.set({ status: 'ready', items, complete: reader.done, ...reader.facts });
   }
 
-  /** Up to 5,000, all a queue can hold. Beyond that only what is scrolled to: `more()`. */
-  private async readOn(run: number): Promise<void> {
-    while (this.state.status === 'ready' && !this.state.complete && this.state.items.length < MAX_QUEUE) {
+  /** Up to 5,000, all a queue can hold, without showing it. Beyond that only what is scrolled to: `more()`. */
+  private async readAhead(run: number): Promise<void> {
+    for (;;) {
+      const { reader, items } = this.got;
+      if (this.state.status !== 'ready' || reader.done || items.length >= MAX_QUEUE) return;
       await this.pause();
-      if (run !== this.run || !(await this.more())) return;
+      if (run !== this.run || !(await this.fetch())) return;
     }
   }
 
-  /** The end of the grid is near (needed past 5,000 only). false = nothing more came. One read at a time. */
-  async more(): Promise<boolean> {
-    if (this.state.complete || this.state.status !== 'ready') return false;
-    const { length } = this.state.items;
-    const { reader } = this;
-    this.appending ??= reader
+  /** One read more into `got`. false = it failed, or the list was replaced meanwhile. One read at a time. */
+  private fetch(): Promise<boolean> {
+    const got = this.got;
+    this.fetching ??= got.reader
       .next(CHUNK)
       .then((more) => {
-        // The list was replaced meanwhile.
-        if (reader === this.reader) this.set({ items: more.length ? this.state.items.concat(more) : this.state.items, complete: reader.done, ...reader.facts });
+        if (got !== this.got) return false;
+        if (more.length) got.items = got.items.concat(more);
+        return true;
       })
-      .catch(() => undefined)
-      .finally(() => (this.appending = null));
-    await this.appending;
-    return reader !== this.reader || this.state.complete || this.state.items.length > length;
+      .catch(() => false)
+      .finally(() => (this.fetching = null));
+    return this.fetching;
+  }
+
+  /** The end of the grid is near: up to 500 more on screen. false = nothing more came. */
+  async more(): Promise<boolean> {
+    if (this.state.complete || this.state.status !== 'ready') return false;
+    const got = this.got;
+    const shown = this.state.items.length;
+    if (got.items.length <= shown && !got.reader.done && !(await this.fetch())) return got !== this.got;
+    if (got !== this.got) return true;
+    const items = got.items.length <= shown + CHUNK ? got.items : got.items.slice(0, shown + CHUNK);
+    this.set({ items, complete: got.reader.done && items === got.items, ...got.reader.facts });
+    return this.state.complete || items.length > shown;
   }
 
   /**
    * What the queue gets when item `from` is tapped, or the whole list is cast (`from` 0): waits for what is still to be
-   * read. Past 5,000 the 5,000 from that item on count (§3.2), so those are read too.
+   * read. Past 5,000 the 5,000 from that item on count (§3.2), so those are read too. The grid does not change.
    */
   async all(from = 0): Promise<{ items: readonly MediaItem[]; total: number }> {
     const need = from < MAX_QUEUE ? MAX_QUEUE : from + MAX_QUEUE;
     if (this.state.status === 'loading') await this.opening;
-    while (!this.state.complete && this.state.items.length < need && (await this.more()));
-    return { items: this.state.items, total: this.state.total };
+    for (;;) {
+      const { reader, items } = this.got;
+      if (reader.done || items.length >= need || !(await this.fetch())) break;
+    }
+    return { items: this.got.items, total: this.got.reader.facts.total };
   }
 
   /** The screen is gone: no more reading ahead. `load` goes on. */
@@ -196,6 +221,9 @@ export class ListLoader {
     this.run++;
   }
 }
+
+/** Between two reads ahead: room for the frames and taps of the screen. */
+const AHEAD_PAUSE_MS = 50;
 
 const same = (page: readonly MediaItem[], items: readonly MediaItem[]) => page.every((i, n) => i.key === items[n]?.key && i.modifiedAt === items[n]?.modifiedAt && i.name === items[n]?.name);
 

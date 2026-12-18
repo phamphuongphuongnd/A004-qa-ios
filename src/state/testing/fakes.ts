@@ -3,7 +3,7 @@ import { makeTestDb } from '@/db/testing/testDb';
 import type { AppDb } from '@/db/types';
 import type { FormatCheck, MediaItem, MediaKind } from '@/media/types';
 import type { WifiState } from '@/net/types';
-import type { MediaCommand, NowPlayingInfo, PlaybackHost } from '@/playback/types';
+import type { LastExit, MediaCommand, NowPlayingInfo, PlaybackHost } from '@/playback/types';
 import { seeded } from '@/queue/testing';
 import type { FetchEvent, FileServer, ServerInfo } from '@/server/types';
 import {
@@ -284,6 +284,8 @@ export class FakeHost implements PlaybackHost {
     this.send = l;
     return () => (this.send = () => undefined);
   }
+  exit: LastExit | null = null;
+  lastExit = () => this.exit;
   captureVolumeKeys(l: (d: 1 | -1) => void) {
     this.keys = l;
     return () => (this.keys = null);
@@ -299,6 +301,10 @@ export class FakeMusic implements MusicPlayer {
   setVolume() {}
   getState = (): MusicState => ({ item: null, playing: false, volume: 1 });
   subscribe = () => () => undefined;
+  private keys: (() => void) | null = null;
+  onKeys = (k: () => void) => ((this.keys = k), () => void (this.keys = null));
+  /** A headset's Play / Pause reached the music's own session. */
+  press = () => this.keys?.();
 }
 
 export class FakeNetwork {

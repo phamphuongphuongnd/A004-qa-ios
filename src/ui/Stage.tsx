@@ -10,6 +10,7 @@ import { IS_ANDROID } from './platform';
 import { Shade } from './Shade';
 import { useSystemBarsStyle } from './systemBars';
 import { useColors } from './theme';
+import { smallPicture } from '@/sources/thumbs';
 
 interface StageProps {
   /** The small picture of what is on the TV. */
@@ -82,7 +83,7 @@ function Dark({ uri, plain, children }: StageProps) {
       {uri && !plain ? (
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.clip]}>
           <View style={[StyleSheet.absoluteFill, styles.vivid]}>
-            <Image source={{ uri }} blurRadius={24} contentFit="cover" accessible={false} transition={300} style={styles.photo} />
+            <Image source={{ uri: smallPicture(uri) }} blurRadius={24} contentFit="cover" accessible={false} transition={300} style={styles.photo} />
           </View>
           <DarkShade />
         </View>

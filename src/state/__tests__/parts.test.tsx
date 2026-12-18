@@ -8,7 +8,7 @@ import type { TargetDevice } from '@/targets/types';
 
 import { createClock } from '../clock';
 import type { CastDeps } from '../ports';
-import { createMusicPlayer, type PlaylistLike } from '../musicPlayer';
+import { createMusicPlayer, type PlaylistLike, type PlaylistStatus } from '../musicPlayer';
 import { checkForTv, resumeAction } from '../rules';
 import { list, LIVING, media, World } from '../testing/fakes';
 import { listTvs } from '../tvList';
@@ -104,6 +104,44 @@ it('§3.3 background music: loops on the phone, skips what the phone cannot play
   player.start([]);
   player.resume();
   expect(made).toHaveLength(1);
+});
+
+it('L-10: Play / Pause that reached the music itself goes to the cast; the music goes back to what the app wants', () => {
+  const log: string[] = [];
+  let tell: (s: PlaylistStatus) => void = () => undefined;
+  const player = createMusicPlayer({
+    prepare: async () => undefined,
+    createPlaylist: () => ({ volume: 1, play: () => log.push('play'), pause: () => log.push('pause'), destroy: () => undefined, addListener: (_e, l) => ((tell = l), { remove: () => undefined }) }),
+  });
+  let keys = 0;
+  player.onKeys!(() => keys++);
+  player.start([media('a', 'audio')]);
+  tell({ currentIndex: 0, playing: false, isLoaded: false }); // still loading: no turn
+  tell({ currentIndex: 0, playing: true, isLoaded: true });
+  tell({ currentIndex: 0, playing: true, isLoaded: true, isBuffering: true });
+  expect([keys, log]).toEqual([0, ['play']]);
+  // A headset's Pause while the photos go on.
+  tell({ currentIndex: 0, playing: false, isLoaded: true });
+  expect([keys, log]).toEqual([1, ['play', 'play']]);
+  // The app pauses (the cast paused): the report that follows, and a late one from before, are no turn.
+  player.pause();
+  tell({ currentIndex: 0, playing: true, isLoaded: true });
+  tell({ currentIndex: 0, playing: false, isLoaded: true });
+  expect(keys).toBe(1);
+  // A video plays on the TV, the music waits, the phone is silent: Play of the headset starts the music.
+  tell({ currentIndex: 0, playing: true, isLoaded: true });
+  expect([keys, log.slice(-2)]).toEqual([2, ['pause', 'pause']]);
+  // The cast answered with resume: what the app wants now, nothing more is done.
+  let count = log.length;
+  const off = player.onKeys!(() => player.resume());
+  tell({ currentIndex: 0, playing: false, isLoaded: true });
+  tell({ currentIndex: 0, playing: true, isLoaded: true });
+  expect([keys, log.length - count]).toEqual([3, 1]);
+  off();
+  player.stop();
+  count = keys;
+  tell({ currentIndex: 0, playing: false, isLoaded: true });
+  expect(keys).toBe(count);
 });
 
 it('React: a component re-renders for what it picked, not for every second of playback', async () => {

@@ -12,12 +12,14 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.util.Size
+import androidx.annotation.RequiresApi
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLConnection
 import java.nio.ByteBuffer
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
@@ -58,12 +60,21 @@ internal class Artwork {
           try {
             return resolver.loadThumbnail(uri, Size(SIDE, SIDE), null)
           } catch (_: IOException) {
-            // A provider without thumbnails: read the file itself.
+            // A provider without thumbnails: read the file itself, if it is a picture.
           }
         }
+        // A film or a song from Files is its own "artwork": it must not be read as a picture. Reading 16 MB of a film into
+        // the Java heap when casting began ran the app out of memory (Q1-04).
+        if (resolver.getType(uri)?.startsWith("image/") != true) return null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) return decode(ImageDecoder.createSource(resolver, uri))
         resolver.openInputStream(uri)?.use { decode(it.readAll()) }
       }
-      "file" -> File(uri.path ?: return null).inputStream().use { decode(it.readAll()) }
+      "file" -> {
+        val file = File(uri.path ?: return null)
+        if (URLConnection.guessContentTypeFromName(file.name)?.startsWith("image/") != true) return null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) return decode(ImageDecoder.createSource(file))
+        file.inputStream().use { decode(it.readAll()) }
+      }
       "http", "https" -> fetch(context, URL(text))
       else -> null // smb://: not worth a login
     }
@@ -98,15 +109,18 @@ internal class Artwork {
     }
   }
 
-  private fun decode(bytes: ByteArray): Bitmap? {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-      return ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { decoder, info, _ ->
-        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE // it goes to System UI
-        val (w, h) = info.size.width to info.size.height
-        val long = maxOf(w, h)
-        if (long > SIDE) decoder.setTargetSize(maxOf(1, w * SIDE / long), maxOf(1, h * SIDE / long))
-      }
+  /** Read from the file as it is decoded, at the small size: no copy of the file in memory. */
+  @RequiresApi(Build.VERSION_CODES.P)
+  private fun decode(source: ImageDecoder.Source): Bitmap =
+    ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+      decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE // it goes to System UI
+      val (w, h) = info.size.width to info.size.height
+      val long = maxOf(w, h)
+      if (long > SIDE) decoder.setTargetSize(maxOf(1, w * SIDE / long), maxOf(1, h * SIDE / long))
     }
+
+  private fun decode(bytes: ByteArray): Bitmap? {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) return decode(ImageDecoder.createSource(ByteBuffer.wrap(bytes)))
     val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
     options.inJustDecodeBounds = false
@@ -116,7 +130,8 @@ internal class Artwork {
 
   private companion object {
     const val SIDE = 512
-    const val MAX_BYTES = 16 * 1024 * 1024
+    /** Album art of a media server: plenty, and little of the Java heap. */
+    const val MAX_BYTES = 8 * 1024 * 1024
     const val TIMEOUT_MS = 5000
   }
 }

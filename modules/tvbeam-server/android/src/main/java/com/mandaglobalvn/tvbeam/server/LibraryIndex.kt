@@ -22,8 +22,9 @@ class LibraryRow(
   val albumId: String? = null,
   val locked: Boolean = false,
 ) {
-  val words = foldForSearch(listOfNotNull(name, title, artist, album).joinToString(" "))
-  val sortName = foldForSearch(title ?: name)
+  // Only searching and sorting by name need these: 5,000 photos must not wait for them (P-01).
+  val words by lazy(LazyThreadSafetyMode.PUBLICATION) { foldForSearch(listOfNotNull(name, title, artist, album).joinToString(" ")) }
+  val sortName by lazy(LazyThreadSafetyMode.PUBLICATION) { foldForSearch(title ?: name) }
 }
 
 class LibraryGroup(val id: String, val name: String, val detail: String?, val cover: LibraryRow) {

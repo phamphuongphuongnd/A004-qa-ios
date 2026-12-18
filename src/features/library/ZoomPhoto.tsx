@@ -5,6 +5,7 @@ import { Animated, StyleSheet, View } from 'react-native';
 import { GestureDetector, useExclusiveGestures, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 
 import type { MediaItem } from '@/media/types';
+import { smallPlaceholder } from '@/sources/thumbs';
 
 import { CLOSER, FIT, fitted, within, zoomAt, type Size, type Zoom } from './zoom';
 
@@ -74,7 +75,8 @@ export function ZoomPhoto({ item, uri, size, front, onTap, onZoomed, onLoad, onE
         <Animated.View style={[styles.fill, { transform: [{ translateX: look.x }, { translateY: look.y }, { scale: look.scale }] }]}>
           <Image
             source={{ uri }}
-            placeholder={item.thumbUri && item.thumbUri !== uri ? { uri: item.thumbUri } : undefined}
+            // The system's small picture shows at once while the photo itself is read (P-02); never a big one (Q1-03).
+            placeholder={smallPlaceholder(item.thumbUri) ?? smallPlaceholder(uri)}
             placeholderContentFit="contain"
             contentFit="contain"
             allowDownscaling={!(front && zoomed && pixels > 0 && pixels <= SHARP_MAX)}

@@ -11,6 +11,7 @@ import { roundMs, type PhotoSeconds } from '@/queue/photoTimer';
 import { router } from '@/services/router';
 import { cast, useCast } from '@/state';
 import { Button, Chips, formatLength, goBack, Icon, IconWell, Note, openTvPicker, RADIUS, RouteSheet, SheetFrame, showToast, SwitchRow, Thumb, Txt, useColors, useLayoutInfo, useSheetFrameLook } from '@/ui';
+import { smallPicture } from '@/sources/thumbs';
 
 import { chooseMusic, musicName, setMusicChosen, type ChosenMusic } from './music';
 import { manualChip, secondsChips } from './seconds';
@@ -84,7 +85,7 @@ function Pile({ items }: { items: readonly MediaItem[] }) {
       <View style={styles.thumbs} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         {items.slice(0, SHOWN).map((item, i) => (
           <View key={item.key} style={[styles.thumb, { borderColor: c.surface, backgroundColor: c.surface2, marginLeft: i ? -14 : 0 }]}>
-            {item.thumbUri ? <Image source={{ uri: item.thumbUri }} contentFit="cover" accessible={false} style={styles.fill} /> : <Icon name="image" size={22} color="ink2" />}
+            {item.thumbUri ? <Image source={{ uri: smallPicture(item.thumbUri) }} contentFit="cover" accessible={false} style={styles.fill} /> : <Icon name="image" size={22} color="ink2" />}
           </View>
         ))}
       </View>

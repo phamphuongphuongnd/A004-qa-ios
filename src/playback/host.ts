@@ -97,5 +97,13 @@ export function createPlaybackHost({ native, registerTask, onError }: HostDeps):
         if (volumeListeners.delete(mine) && volumeListeners.size === 0) native.setVolumeKeys(false);
       };
     },
+    lastExit() {
+      try {
+        return native.lastExit?.() ?? null;
+      } catch (e) {
+        report('lastExit')(e);
+        return null;
+      }
+    },
   };
 }

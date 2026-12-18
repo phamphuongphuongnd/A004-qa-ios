@@ -14,6 +14,11 @@ export interface NowPlayingInfo {
   hasPrevious: boolean;
   hasNext: boolean;
 }
+/** How the app's last run ended: an ApplicationExitInfo.REASON_* number of Android 11+ and its text. */
+export interface LastExit {
+  reason: number;
+  description?: string | null;
+}
 export type MediaCommand = { type: 'play' | 'pause' | 'next' | 'previous' | 'stop' } | { type: 'seek'; positionMs: number };
 
 export interface PlaybackHost {
@@ -25,4 +30,6 @@ export interface PlaybackHost {
   onCommand(listener: (command: MediaCommand) => void): () => void;
   /** While active, the phone's volume keys call the listener instead of changing the phone's volume. */
   captureVolumeKeys(onStep: (direction: 1 | -1) => void): () => void;
+  /** null = not known (iPhone, Android 10 and older, builds before 19/12). */
+  lastExit?(): LastExit | null;
 }

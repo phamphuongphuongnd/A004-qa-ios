@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '@/i18n';
 import type { MediaItem } from '@/media/types';
 import { router } from '@/services/router';
+import { smallPicture } from '@/sources/thumbs';
 import { Button, Cover, Empty, goBack, Icon, IconButton, Note, Spinner, Stage, Txt, useColors, useLayoutInfo } from '@/ui';
 import { useSeekBarOf } from '@/ui/player';
 import { SeekBarView } from '@/ui/Slider';
@@ -165,7 +166,7 @@ function Loaded({ item, onFail, children }: { item: MediaItem; onFail: () => voi
       {uri ? children(uri, () => setReady(true)) : null}
       {ready ? null : (
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.center]}>
-          {item.thumbUri && item.kind !== 'audio' ? <Image source={{ uri: item.thumbUri }} blurRadius={16} contentFit="contain" accessible={false} style={[StyleSheet.absoluteFill, styles.faint]} /> : null}
+          {item.thumbUri && item.kind !== 'audio' ? <Image source={{ uri: smallPicture(item.thumbUri) }} blurRadius={16} contentFit="contain" accessible={false} style={[StyleSheet.absoluteFill, styles.faint]} /> : null}
           <Spinner size={32} color="onPhoto" label={t('a11y.loading')} />
         </View>
       )}

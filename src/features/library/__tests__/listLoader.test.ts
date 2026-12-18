@@ -41,9 +41,27 @@ it('shows the first page at once, then reads the rest by itself', async () => {
   expect(l.get().items).toHaveLength(60);
   const { items } = await l.all();
   expect(items).toHaveLength(5000);
-  expect(new Set(keys(l)).size).toBe(5000);
-  expect(l.get()).toMatchObject({ complete: true, durationMs: 1000 });
+  expect(new Set(items.map((i) => i.key)).size).toBe(5000);
   expect(p.reads.length).toBe(11);
+});
+
+it('reading ahead does not draw: the grid grows only when its end comes near (P-01…P-03)', async () => {
+  const p = phone({ photo: make('photo', 5000) });
+  const l = start(p);
+  let draws = 0;
+  l.subscribe(() => draws++);
+  await l.load();
+  await new Promise((r) => setTimeout(r, 20));
+  expect(p.reads.length).toBe(11);
+  expect(draws).toBe(1);
+  expect(l.get().items).toHaveLength(60);
+  p.reads = [];
+  for (let n = 0; n < 10; n++) expect(await l.more()).toBe(true);
+  expect(p.reads).toEqual([]);
+  expect(draws).toBe(11);
+  expect(keys(l)).toEqual(p.all.photo!.map((i) => i.key));
+  expect(l.get()).toMatchObject({ complete: true, durationMs: 1000 });
+  expect(await l.more()).toBe(false);
 });
 
 it('a list of nothing, and one shorter than a page', async () => {
@@ -60,11 +78,12 @@ describe('more than a queue can hold', () => {
     const p = phone({ photo: make('photo', 12_000) });
     const l = start(p);
     await l.load();
-    await l.all();
-    const read = l.get().items.length;
+    const read = (await l.all()).items.length;
     expect(read).toBeGreaterThanOrEqual(5000);
     expect(read).toBeLessThan(5500);
     await new Promise((r) => setTimeout(r, 20));
+    expect((await l.all()).items).toHaveLength(read);
+    while (l.get().items.length < read) await l.more();
     expect(l.get().items).toHaveLength(read);
     expect(await l.more()).toBe(true);
     expect(l.get().items.length).toBe(read + 500);
@@ -99,10 +118,10 @@ describe('back on the screen', () => {
     l.subscribe(() => lengths.push(l.get().items.length));
     p.all.photo = [{ ...p.all.photo![0]!, key: 'new', modifiedAt: START + DAY }, ...p.all.photo!];
     await l.load();
-    await l.all();
+    const { items } = await l.all();
     expect(keys(l)[0]).toBe('new');
-    expect(Math.min(...lengths)).toBeGreaterThanOrEqual(2000);
-    expect(l.get().items).toHaveLength(2001);
+    expect(Math.min(...lengths)).toBeGreaterThanOrEqual(60);
+    expect(items).toHaveLength(2001);
   });
   it('left in the middle of reading: goes on later, nothing missing, nothing twice', async () => {
     const p = phone({ photo: make('photo', 3000) });
@@ -132,8 +151,8 @@ it('a photo taken while the list is read does not come twice', async () => {
   const l = start(p);
   await l.load();
   p.all.photo = [{ ...p.all.photo![0]!, key: 'new' }, ...p.all.photo!];
-  await l.all();
-  expect(new Set(keys(l)).size).toBe(l.get().items.length);
+  const { items } = await l.all();
+  expect(new Set(items.map((i) => i.key)).size).toBe(items.length);
 });
 
 it('no answer: failed; "Try again" works; a list on screen stays when a later look fails', async () => {
@@ -144,7 +163,7 @@ it('no answer: failed; "Try again" works; a list on screen stays when a later lo
   expect(l.get().status).toBe('failed');
   p.broken = false;
   await l.load();
-  await l.all();
+  while (await l.more());
   expect(l.get()).toMatchObject({ status: 'ready', complete: true });
   p.broken = true;
   await l.load();

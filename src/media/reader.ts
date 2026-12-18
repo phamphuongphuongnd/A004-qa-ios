@@ -26,10 +26,25 @@ export async function withReader<T>(uri: string, work: (reader: ByteReader) => P
   const files = nativeFiles();
   const { id, size } = await files.open(uri);
   try {
-    return await work({ size, read: (position, length) => files.read(id, position, length) });
+    return await work(withinSize(size, (position, length) => files.read(id, position, length)));
   } finally {
     void files.close(id);
   }
+}
+
+/**
+ * Never asks for bytes past the end of a file of known size. Some media servers (Kodi) answer 416 to a Range that
+ * runs past the end even when it starts inside, which reads as the end of the file: an index at the end (most phone
+ * videos) was then never found and a good film was "unreadable".
+ */
+export function withinSize(size: number, read: ByteReader['read']): ByteReader {
+  return {
+    size,
+    read: async (position, length) => {
+      const left = size >= 0 ? Math.min(length, size - position) : length;
+      return left > 0 ? read(position, left) : new Uint8Array(0);
+    },
+  };
 }
 
 export function memoryReader(bytes: Uint8Array): ByteReader {

@@ -58,6 +58,8 @@ interface NativeLibrary {
   musicAccess(ask: boolean): Promise<'all' | 'ask' | 'blocked'>;
   /** Android; iPhone uses the share extension of expo-share-intent. */
   takeShare(): Promise<NativeEntry[]>;
+  /** Android 10+: `content://…thumbs/` + `photo/<id>` or `video/<id>` gives the system's small picture of that file. Missing in apps from before. */
+  thumbBase?(): string | null;
   addListener(event: 'onShare', listener: () => void): { remove(): void };
 }
 

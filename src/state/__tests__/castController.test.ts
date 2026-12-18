@@ -453,6 +453,24 @@ describe('§3.3 slideshow', () => {
     expect(w.tv.log.every((l) => l.startsWith('load:'))).toBe(true); // a TV has nothing to pause in a photo
   });
 
+  it('L-10: Play / Pause that reached the music session pauses and resumes the cast, also during a video', async () => {
+    await start({ music: true });
+    await w.wait(3000);
+    w.music.press();
+    expect([w.s.status, w.music.log]).toEqual(['paused', ['start:2', 'pause']]);
+    await w.wait(60_000);
+    expect(w.now).toBe('p1');
+    w.music.press();
+    expect([w.s.status, w.music.log]).toEqual(['playing', ['start:2', 'pause', 'resume']]);
+    await w.connect();
+    w.c.cast([media('p1', 'photo'), media('v', 'video', 60_000), media('p2', 'photo')], { startIndex: 0, slideshow: { seconds: 5, music: list('m', 'audio') } });
+    await w.wait(8000);
+    expect([w.now, w.s.status]).toEqual(['v', 'playing']);
+    w.music.press();
+    await w.wait(500);
+    expect([w.now, w.s.status, w.tv.log.at(-1)]).toEqual(['v', 'paused', 'pause']);
+  });
+
   it('§3.3 repeats by default; music ends with the slideshow when it does not', async () => {
     await start();
     await w.wait(18_000);
@@ -942,6 +960,18 @@ describe('§3.7 connection', () => {
     }
     expect(w.s.problem).toBeNull();
     await w.wait(6000);
+    expect(w.s.problem!.code).toBe('E-09');
+  });
+
+  it('no E-09 while a TV that says "playing" still reads a film heavier than the Wi-Fi (Q1-02); E-09 once it stops reading', async () => {
+    w.cast.behaviours.set('a', 'black');
+    await playing('a');
+    for (let i = 0; i < 6; i++) {
+      w.server.read(w.tv.loads[0]!.url);
+      await w.wait(6000);
+    }
+    expect(w.s).toMatchObject({ status: 'playing', problem: null });
+    await w.wait(11_000);
     expect(w.s.problem!.code).toBe('E-09');
   });
 
@@ -1537,6 +1567,19 @@ describe('S-16 music, and the mark of a cast that was cut', () => {
     setSettings(w.db, { castWasOn: true });
     await playing();
     expect([w.s.batteryHint, getSetting(w.db, 'castWasOn')]).toEqual([true, true]);
+  });
+  it('U-01: said only when the phone ended the app, not the person, an update or a crash', () => {
+    const after = (reason: number, description?: string) => {
+      const next = new World();
+      setSettings(next.db, { castWasOn: true });
+      next.host.exit = { reason, description };
+      next.c.restore();
+      return next.s.batteryHint;
+    };
+    // Low memory, signalled, too much use, frozen, unknown, other: the phone. Swiped from Recents ("remove task"), force
+    // stop, user stopped, update, crash, ANR: not the phone.
+    expect([3, 2, 9, 14, 0, 13].map((r) => after(r))).toEqual([true, true, true, true, true, true]);
+    expect([after(13, 'remove task'), after(10), after(11), after(16), after(4), after(6)]).toEqual([false, false, false, false, false, false]);
   });
   it('answered before: nothing is said', () => {
     setSettings(w.db, { castWasOn: true, batteryHintShown: true });

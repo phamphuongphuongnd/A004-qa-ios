@@ -69,6 +69,8 @@ export function MediaGrid({ items, sort, signs, selection, onPress, onEnd, heade
   const choosing = !!selection?.active;
   const press = useStable((item: MediaItem) => (choosing ? selection.toggle(item) : onPress(item)));
   const hold = useStable((item: MediaItem) => selection?.toggle(item));
+  // A new array on every draw of the screen above would draw every card again (P-03).
+  const extra = useMemo(() => [selection?.state, signs, cell, c], [selection?.state, signs, cell, c]);
   const look = useStable(({ viewableItems }: { viewableItems: ViewToken<GridRow>[] }) => formatSigns.look(viewableItems.flatMap((v) => (v.item.type === 'item' ? [v.item.item] : []))));
 
   const draw = ({ item: row }: { item: GridRow }) => {
@@ -101,7 +103,7 @@ export function MediaGrid({ items, sort, signs, selection, onPress, onEnd, heade
         data={rows}
         renderItem={draw}
         // What a card shows besides its item.
-        extraData={[selection?.state, signs, cell, c]}
+        extraData={extra}
         keyExtractor={keyOf}
         getItemType={typeOf}
         numColumns={columns}

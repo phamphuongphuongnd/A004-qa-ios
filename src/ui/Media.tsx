@@ -8,6 +8,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { t } from '@/i18n';
 import type { MediaItem, MediaKind } from '@/media/types';
+import { smallPicture } from '@/sources/thumbs';
 
 import { formatClock, subtitleOf } from './format';
 import { Icon, Spinner, type IconName } from './Icon';
@@ -58,7 +59,8 @@ interface ThumbProps {
 /** Small picture of an item, or the icon of its kind. 48 square in lists, 72 × 48 for films on the network, 56 in sheets. */
 export const Thumb = memo(function Thumb({ item, size = 48, width = size, progress, busy }: ThumbProps) {
   const [isBroken, fails] = useBroken();
-  const picture = item.thumbUri && !isBroken(item.thumbUri) ? item.thumbUri : null;
+  const small = smallPicture(item.thumbUri);
+  const picture = small && !isBroken(small) ? small : null;
   return (
     <View style={[styles.center, styles.clip, { width, height: size, borderRadius: RADIUS.thumb, backgroundColor: useColors().surface2 }]}>
       {picture ? <Image source={{ uri: picture }} recyclingKey={item.key} onError={fails(picture)} contentFit="cover" accessible={false} style={styles.fill} /> : <Icon name={kindIcon(item.kind)} size={Math.min(28, size / 2)} color="ink2" />}
@@ -88,7 +90,8 @@ export interface TileProps extends MediaFlags {
 export const MediaTile = memo(function MediaTile({ item, width, onPress, onLongPress, selected, favorite, warn, playing, progress, busy, radius = 0 }: TileProps) {
   const c = useColors();
   const [isBroken, fails] = useBroken();
-  const picture = item.thumbUri && !isBroken(item.thumbUri) ? item.thumbUri : null;
+  const small = smallPicture(item.thumbUri);
+  const picture = small && !isBroken(small) ? small : null;
   const choosing = selected !== undefined;
   return (
     <Pressable
@@ -179,7 +182,7 @@ export const MediaRow = memo(function MediaRow({ item, sub, onPress, onLongPress
 export function Cover({ uris, width, icon = 'image', radius = RADIUS.card, round }: { uris: readonly (string | undefined)[]; width: number; icon?: IconName; radius?: number; round?: boolean }) {
   const c = useColors();
   const [isBroken, fails] = useBroken();
-  const have = uris.filter((u): u is string => !!u && !isBroken(u)).slice(0, 4);
+  const have = uris.map(smallPicture).filter((u): u is string => !!u && !isBroken(u)).slice(0, 4);
   const shown = have.length < 4 ? have.slice(0, 1) : have;
   const quarter = { width: (width - 2) / 2, height: (width - 2) / 2 };
   return (

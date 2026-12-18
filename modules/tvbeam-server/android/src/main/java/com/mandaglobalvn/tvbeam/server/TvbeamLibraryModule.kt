@@ -62,6 +62,7 @@ class TvbeamLibraryModule : Module() {
     }
 
     Function("refresh") { opened?.refresh() }
+    Function("thumbBase") { ThumbProvider.base(context) }
 
     /** Picked files: name, size, and whether they still open after a restart. */
     AsyncFunction("describe") Coroutine { uris: List<String> ->

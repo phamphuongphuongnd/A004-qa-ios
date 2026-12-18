@@ -111,10 +111,14 @@ afterEach(() => castSpy.mockRestore());
 const PHOTOS = [{ kind: 'photo' as const }];
 
 describe('a list on a screen', () => {
-  it('60 at once, all 5,000 soon after; the next visit shows them without waiting', async () => {
+  it('60 at once, all 5,000 read soon after and shown as the grid is scrolled; the next visit shows them without waiting', async () => {
     const h = await hook(() => useLibraryList(PHOTOS));
     expect(h.now()).toMatchObject({ status: 'ready', total: 5000 });
-    await act(async () => void (await h.now().loader.all()));
+    expect((await h.now().loader.all()).items).toHaveLength(5000);
+    expect(h.now().items).toHaveLength(60);
+    await act(async () => {
+      while (await h.now().loader.more());
+    });
     expect(h.now().items).toHaveLength(5000);
     await h.unmount();
     const again = await hook(() => useLibraryList(PHOTOS));

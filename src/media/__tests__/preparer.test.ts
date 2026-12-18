@@ -10,6 +10,7 @@ const mockFiles = new Map<string, Uint8Array | 'gone' | 'off'>();
 const mockBroken = new Set<string>();
 let mockOpens = 0;
 let mockHold: Promise<void> | null = null;
+let mockStrictRange = false;
 const mockDeleted: string[] = [];
 jest.mock('expo', () => ({
   requireNativeModule: () => {
@@ -23,7 +24,10 @@ jest.mock('expo', () => ({
       },
       read: async (id: number, p: number, n: number) => {
         if (p > 3000) await mockHold;
-        return open.get(id)!.subarray(p, p + n);
+        const file = open.get(id)!;
+        // Like Kodi's media server: 416 (read as the end) for a Range running past the end.
+        if (mockStrictRange && p + n > file.length) return new Uint8Array(0);
+        return file.subarray(p, p + n);
       },
       close: async () => undefined,
       renderPhoto: async (uri: string, name: string) => {
@@ -101,6 +105,7 @@ beforeEach(() => {
   mockFiles.set('content://film.srt', SRT);
   mockDeleted.length = 0;
   mockHold = null;
+  mockStrictRange = false;
 });
 
 describe('check', () => {
@@ -131,6 +136,15 @@ describe('check', () => {
     await expect(off.check(stale, go())).rejects.toMatchObject({ code: 'offline' });
     const gone = setup({ resolveSource: async () => Promise.reject(new MediaError('notFound')) }).preparer;
     await expect(gone.prepare(request(stale), go())).rejects.toMatchObject({ code: 'notFound' });
+  });
+
+  it('a phone video on a media server that refuses Ranges past the end is still read (Q1-01)', async () => {
+    const { preparer } = setup();
+    const tracks = [{ handler: 'vide', entry: videoEntry('avc1', 640, 360) }, { handler: 'soun', entry: audioEntry('mp4a', 2, esds(0x40)) }];
+    mockFiles.set('http://kodi/clip.mp4', mp4('isom', tracks, { moovLast: true }));
+    mockStrictRange = true;
+    const clip = item('clip.mp4', { source: 'mediaServer', uri: 'http://kodi/clip.mp4' });
+    expect(await preparer.check(clip, go())).toMatchObject({ verdict: 'good', reasons: [], formatKey: 'mp4/h264/aac' });
   });
 });
 

@@ -1,5 +1,6 @@
 /** Small decisions of product.md as pure functions, used by the controller and by lists. */
 import type { TestResult } from '@/db/schema';
+import type { LastExit } from '@/playback/types';
 import type { FormatCheck, MediaItem } from '@/media/types';
 
 const MIN = 60_000;
@@ -26,3 +27,18 @@ export function checkForTv(check: FormatCheck, playedBefore: boolean | null, tes
   }
   return check;
 }
+
+/**
+ * "Casting stops when the screen is off?" is about the phone ending the app to save battery (§3.8, S-12). Not when the
+ * person ended it (Recents, Force stop), an update or a crash did (U-01: it came after every such end of a cast). Not known
+ * (Android 10 and older): said as before.
+ */
+export function endedByThePhone(exit: LastExit | null | undefined): boolean {
+  if (!exit) return true;
+  if (BY_THE_PERSON_OR_THE_APP.has(exit.reason)) return false;
+  // Swiped away from Recents: "remove task".
+  return !(exit.reason === OTHER && /remove task/i.test(exit.description ?? ''));
+}
+/** ApplicationExitInfo.REASON_*: exit self, crash, native crash, ANR, start failed, permission changed, user requested, user stopped, dependency died, package state, package updated. */
+const BY_THE_PERSON_OR_THE_APP = new Set([1, 4, 5, 6, 7, 8, 10, 11, 12, 15, 16]);
+const OTHER = 13;

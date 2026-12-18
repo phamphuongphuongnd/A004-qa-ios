@@ -1,6 +1,7 @@
 import { act } from 'react';
 
 import type { MediaItem } from '@/media/types';
+import { setThumbBase } from '@/sources/thumbs';
 
 import { Cover, MediaTile, Thumb } from '../Media';
 import { draw, type Node } from '../testing';
@@ -35,4 +36,18 @@ it('a tile and a cover do the same', async () => {
   await act(async () => pictures(cover.all())[0]!.props.onError({ nativeEvent: { error: 'gone' } }));
   expect(pictures(cover.all())).toHaveLength(0);
   await cover.unmount();
+});
+
+it('a tile and an album cover draw the small picture of a library photo (P-03), a broken one falls back to the icon', async () => {
+  setThumbBase('content://app.thumbs/');
+  const photo = { key: 'p', kind: 'photo', source: 'library', uri: 'content://media/external/images/media/5', name: 'IMG_5.jpg', thumbUri: 'content://media/external/images/media/5' } as MediaItem;
+  const tile = await draw(<MediaTile item={photo} width={100} onPress={() => undefined} />);
+  expect(pictures(tile.all()).map((n) => n.props.source)).toEqual([[{ uri: 'content://app.thumbs/photo/5' }]]);
+  await act(async () => pictures(tile.all())[0]!.props.onError({ nativeEvent: { error: 'gone' } }));
+  expect(pictures(tile.all())).toHaveLength(0);
+  await tile.unmount();
+  const cover = await draw(<Cover uris={[photo.thumbUri]} width={100} />);
+  expect(pictures(cover.all()).map((n) => n.props.source)).toEqual([[{ uri: 'content://app.thumbs/photo/5' }]]);
+  await cover.unmount();
+  setThumbBase(undefined);
 });

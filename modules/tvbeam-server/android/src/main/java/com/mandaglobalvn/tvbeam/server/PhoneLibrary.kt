@@ -19,7 +19,8 @@ internal enum class LibraryKind(val table: Uri) {
 
 /** MediaStore → LibraryIndex, read again only when something on the phone changed. Without permission: an empty list. */
 internal class PhoneLibrary(private val context: Context) {
-  private class Loaded(val index: LibraryIndex, val at: Long)
+  /** `print`: which files, to tell cheaply whether a new look is needed. */
+  private class Loaded(val index: LibraryIndex, val print: Long?, val at: Long)
 
   private val loaded = HashMap<LibraryKind, Loaded>()
   private val observer = object : ContentObserver(null) {
@@ -36,18 +37,37 @@ internal class PhoneLibrary(private val context: Context) {
 
   /**
    * `fresh` = the first page of a list: may notice what no observer tells, such as photos the user just allowed in the
-   * system's picker. Later pages stay on the same rows.
+   * system's picker. That look reads only the ids and dates: all columns of 5,000 photos again each time an album opens
+   * cost most of a second on a slow phone (P-01). Later pages stay on the same rows.
    */
   @Synchronized fun index(kind: LibraryKind, fresh: Boolean): LibraryIndex {
     val known = loaded[kind]
-    if (known != null && !(fresh && SystemClock.elapsedRealtime() - known.at > REFRESH_MS)) return known.index
-    val rows = try {
+    val now = SystemClock.elapsedRealtime()
+    if (known != null && !(fresh && now - known.at > REFRESH_MS)) return known.index
+    if (known?.print != null && known.print == print(kind)) {
+      loaded[kind] = Loaded(known.index, known.print, now)
+      return known.index
+    }
+    val got = try {
       context.contentResolver.query(kind.table, columns(kind), selection(kind), null, null)?.use { read(kind, it) }
     } catch (_: SecurityException) {
       return LibraryIndex(emptyList()) // Android 7–9 without permission; not remembered, the user may allow it any moment
     }
-    return LibraryIndex(rows ?: emptyList()).also { loaded[kind] = Loaded(it, SystemClock.elapsedRealtime()) }
+    return LibraryIndex(got?.first ?: emptyList()).also { loaded[kind] = Loaded(it, got?.second, now) }
   }
+
+  /** Of what the phone lists now; null = could not be read. */
+  private fun print(kind: LibraryKind): Long? = try {
+    context.contentResolver.query(kind.table, arrayOf("_id", "date_modified"), selection(kind), null, null)?.use { c ->
+      var print = c.count.toLong()
+      while (c.moveToNext()) print = mix(print, c.getLong(0), c.getLong(1))
+      print
+    }
+  } catch (_: SecurityException) {
+    null
+  }
+
+  private fun mix(print: Long, id: Long, modified: Long) = print * 31 + id * 1_000_003 + modified
 
   private fun columns(kind: LibraryKind): Array<String> {
     val all = mutableListOf("_id", "_display_name", "mime_type", "_size", "date_modified")
@@ -67,13 +87,16 @@ internal class PhoneLibrary(private val context: Context) {
     else -> "is_music != 0 OR is_podcast != 0"
   }
 
-  private fun read(kind: LibraryKind, c: Cursor): List<LibraryRow> {
+  /** The rows, and the [print] of every file the query gave (also those left out). */
+  private fun read(kind: LibraryKind, c: Cursor): Pair<List<LibraryRow>, Long> {
     val at = c.columnNames.withIndex().associate { it.value to it.index }
     fun text(name: String) = at[name]?.let { c.getString(it) }
     fun number(name: String) = at[name]?.let { c.getLong(it) } ?: 0L
     fun known(name: String) = text(name)?.takeIf { it.isNotBlank() && it != MediaStore.UNKNOWN_STRING }
     val rows = ArrayList<LibraryRow>(c.count)
+    var print = c.count.toLong()
     while (c.moveToNext()) {
+      print = mix(print, number("_id"), number("date_modified"))
       val parent = text("_data")?.let { File(it).parentFile }
       val taken = number("datetaken")
       val folderId = text("bucket_id") ?: parent?.path ?: ""
@@ -96,7 +119,7 @@ internal class PhoneLibrary(private val context: Context) {
         locked = number("is_drm") != 0L,
       )
     }
-    return rows
+    return rows to print
   }
 
   fun describe(kind: LibraryKind, row: LibraryRow): Map<String, Any?> {

@@ -27,6 +27,8 @@ export interface NativePlayback {
   /** Android only, and only in builds from 18/12 on: src/platform/timers.ts checks that they are there. */
   setTimer?(id: number, ms: number): void;
   clearTimer?(id: number): void;
+  /** Android 11+, builds from 19/12 on. */
+  lastExit?(): { reason: number; description?: string | null } | null;
   addListener(event: 'onTimer', listener: (e: { id: number }) => void): { remove(): void };
 }
 
