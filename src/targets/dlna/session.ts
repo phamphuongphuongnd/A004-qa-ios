@@ -17,6 +17,7 @@ import { AwakeClock } from './awakeClock';
 import { buildDidl } from './didl';
 import { isFault, isLate, isSilence, toTargetError } from './errors';
 import type { Renderer, RendererInfo, SeekUnit, TransportState } from './renderer';
+import { clearTimeout, setTimeout, type TimerHandle } from '@/platform/timers';
 
 export interface SessionDeps {
   net: Pick<LanNetwork, 'onWifiChange'>;
@@ -103,8 +104,8 @@ export class DlnaSession implements TargetSession {
   private generation = 0;
   private queue: Promise<unknown> = Promise.resolve();
   private queued = 0;
-  private pollTimer: ReturnType<typeof setTimeout> | undefined;
-  private lostTimer: ReturnType<typeof setTimeout> | undefined;
+  private pollTimer: TimerHandle | undefined;
+  private lostTimer: TimerHandle | undefined;
   private silentSince: number | null = null;
   /** Wall clock of the last question to the TV, and of the last time the app woke up. */
   private lastAttemptAt: number;

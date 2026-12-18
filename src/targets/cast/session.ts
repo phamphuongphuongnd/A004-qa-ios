@@ -17,6 +17,7 @@ import { isReplaced, isSilence, mediaErrorCode, sdkErrorCode, toTargetError } fr
 import type { CastHub } from './hub';
 import { CAPTION_TRACK, toLoad, toTextStyle } from './media';
 import type { CastSdk, SdkDevice, SdkMediaError, SdkMediaStatus, SdkSessionEvent } from './sdk';
+import { clearTimeout, setTimeout, type TimerHandle } from '@/platform/timers';
 
 export interface SessionDeps {
   net: Pick<LanNetwork, 'onWifiChange'>;
@@ -74,7 +75,7 @@ export class CastSession implements TargetSession {
   private rejoining = false;
   /** The SDK has dropped the session while we still hope to get it back. */
   private gone = false;
-  private pollTimer: ReturnType<typeof setTimeout> | undefined;
+  private pollTimer: TimerHandle | undefined;
   private readonly clock: AwakeClock;
   private readonly now: () => number;
   private readonly ended = new AbortController();

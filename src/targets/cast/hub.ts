@@ -1,6 +1,7 @@
 import { TargetError } from '../types';
 import { toTargetError } from './errors';
 import type { CastSdk, SdkDevice, SdkSessionEvent } from './sdk';
+import { clearInterval, clearTimeout, setInterval, setTimeout } from '@/platform/timers';
 
 const FIND_MS = 8_000;
 const LOOK_MS = 2_000;

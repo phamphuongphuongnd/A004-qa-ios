@@ -10,6 +10,7 @@ import { TargetError, type Availability, type TargetDevice, type TargetProvider 
 import { toTargetError } from './errors';
 import { Renderer } from './renderer';
 import { DlnaSession } from './session';
+import { clearTimeout, setTimeout } from '@/platform/timers';
 
 const DESCRIBE_MS = 5_000;
 /** During a search, which ends by itself: on bad Wi-Fi each packet can take seconds, and starting again costs them anew. */

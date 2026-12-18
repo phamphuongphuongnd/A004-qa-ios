@@ -6,6 +6,7 @@ import { list, World } from '@/state/testing/fakes';
 
 import type { TargetDevice } from '../../types';
 import { LanHttpError } from '@/net/http';
+import { setNativeTimers } from '@/platform/timers';
 import { DlnaProvider } from '../provider';
 import { createLab } from '../testing';
 
@@ -13,11 +14,11 @@ const tick = (ms: number) => jest.advanceTimersByTimeAsync(ms);
 beforeEach(() => jest.useFakeTimers({ now: 1_800_000_000_000 }));
 afterEach(() => jest.useRealTimers());
 
-async function start() {
+async function start(quirks: object = {}) {
   const w = new World();
   Object.defineProperty(w, 'clock', { value: systemClock });
   const lab = createLab();
-  const tv = lab.addTv();
+  const tv = lab.addTv(quirks);
   const provider = new DlnaProvider(() => lab.net, () => lab.http);
   const c = new CastController({
     db: w.db, clock: systemClock, random: () => 0.5, server: w.server, host: w.host, media: w.media, music: w.music, network: w.network,
@@ -108,5 +109,73 @@ describe('the app stopped in the background while the TV went off and on (L-05, 
     for (let i = 0; i < 8; i++) await tick(1_000);
     expect(c.getSnapshot()).toMatchObject({ phase: 'connected', problem: null });
     expect(sent(tv.log).length).toBeGreaterThan(before);
+  });
+});
+
+describe('Android in the background: the JS timers stand still (no VSYNC), the native ones go on (A13 18/12)', () => {
+  /** What the app does in the background on that phone: `setTimeout` of JS never fires. */
+  let background: () => void;
+  beforeEach(() => {
+    const set = globalThis.setTimeout;
+    const clear = globalThis.clearTimeout;
+    const pending = new Map<number, ReturnType<typeof set>>();
+    let listener: (e: { id: number }) => void = () => {};
+    setNativeTimers({
+      setTimer: (id, ms) => pending.set(id, set(() => (pending.delete(id), listener({ id })), ms)),
+      clearTimer: (id) => (clear(pending.get(id)), pending.delete(id)),
+      addListener: (_e, l) => ((listener = l), { remove: () => (listener = () => {}) }),
+    });
+    background = () => {
+      jest.spyOn(globalThis, 'setTimeout').mockImplementation((() => 0) as never);
+      jest.spyOn(globalThis, 'setInterval').mockImplementation((() => 0) as never);
+    };
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+    setNativeTimers(null);
+  });
+  const loads = (log: string[]) => log.filter((l) => l.startsWith('SetAVTransportURI')).length;
+
+  it('the slideshow goes on, a photo every 5 s', async () => {
+    const { w, tv, c } = await start();
+    c.startSlideshow(list('p1 p2 p3', 'photo'), { seconds: 5, shuffle: false, repeat: true, startIndex: 0 });
+    for (let i = 0; i < 3; i++) {
+      await tick(1_000);
+      for (const url of w.server.files) w.server.read(url);
+    }
+    background();
+    const before = loads(tv.log);
+    for (let i = 0; i < 30; i++) {
+      await tick(1_000);
+      for (const url of w.server.files) w.server.read(url);
+    }
+    expect(loads(tv.log) - before).toBeGreaterThanOrEqual(5);
+    expect(c.getSnapshot()).toMatchObject({ phase: 'connected', status: 'playing', problem: null });
+  });
+
+  it('a film that ends on the TV: the next item, found by asking the TV', async () => {
+    const { w, c } = await start({ durationMs: 8_000 });
+    c.cast(list('a b'), { startIndex: 0 });
+    await tick(2_000);
+    for (const url of w.server.files) w.server.read(url);
+    background();
+    for (let i = 0; i < 20; i++) {
+      await tick(1_000);
+      for (const url of w.server.files) w.server.read(url);
+    }
+    expect(c.getSnapshot().queue.index).toBe(1);
+  });
+
+  it('a TV gone for 60 s in the middle of a long film: E-04, the notification goes', async () => {
+    const { w, lab, c } = await start({ durationMs: 3_600_000 }); // only asking the TV can tell
+    c.cast(list('a b'), { startIndex: 0 });
+    await tick(3_000);
+    for (const url of w.server.files) w.server.read(url);
+    background();
+    await tick(3_000); // what was on its way before is answered
+    lab.down.set('192.168.1.50:2047', 'refused');
+    await tick(75_000);
+    expect(c.getSnapshot()).toMatchObject({ phase: 'disconnected', problem: { code: 'E-04' } });
+    expect(w.host.on).toBe(false);
   });
 });

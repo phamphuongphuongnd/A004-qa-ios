@@ -1,4 +1,6 @@
 /** Android stops JS timers when the app is in the background without a running task, and iOS freezes the whole app. */
+import { clearInterval, setInterval, type TimerHandle } from '@/platform/timers';
+
 const BEAT_MS = 1_000;
 const SLEPT_MS = 4_000;
 
@@ -9,7 +11,7 @@ const SLEPT_MS = 4_000;
 export class AwakeClock {
   private slept = 0;
   private beatAt: number;
-  private readonly timer: ReturnType<typeof setInterval>;
+  private readonly timer: TimerHandle;
 
   constructor(
     private readonly now: () => number,

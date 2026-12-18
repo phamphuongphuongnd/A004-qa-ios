@@ -1,4 +1,5 @@
 import type { Clock } from './ports';
+import { clearTimeout, setTimeout, type TimerHandle } from '@/platform/timers';
 
 /** A date that runs ahead of the monotonic clock by more than this: the phone slept. Below it, an ordinary correction. */
 const SLEPT_MS = 5000;
@@ -33,5 +34,5 @@ export const systemClock: Clock = {
     () => performance.now(),
   ),
   setTimeout: (fn, ms) => setTimeout(fn, ms),
-  clearTimeout: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+  clearTimeout: (h) => clearTimeout(h as TimerHandle),
 };

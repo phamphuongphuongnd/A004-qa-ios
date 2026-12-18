@@ -47,15 +47,22 @@ class TvbeamPlaybackModule : Module(), Casting.Listener, ExtraWindowEventListene
   private val reactContext get() = appContext.reactContext as? ReactApplicationContext
   private val main = Handler(Looper.getMainLooper())
   private val volumeKeys = VolumeKeys(::inCall) { step -> sendEvent("onVolumeKey", mapOf("step" to step)) }
+  /**
+   * JS timers of casting (src/platform/timers.ts). React Native runs its own timers on the Choreographer, which gets no
+   * frame with the screen off or, on some phones, with the app in the background: a slideshow stood still (A13, 18/12).
+   * A Handler of the main looper does not wait for frames; the CPU stays awake through the locks of [Casting].
+   */
+  private val timers = HashMap<Int, Runnable>()
 
   override fun definition() = ModuleDefinition {
     Name("TvbeamPlayback")
-    Events("onCommand", "onVolumeKey")
+    Events("onCommand", "onVolumeKey", "onTimer")
 
     OnCreate { reactContext?.addExtraWindowEventListener(this@TvbeamPlaybackModule) }
     OnDestroy {
       reactContext?.removeExtraWindowEventListener(this@TvbeamPlaybackModule)
       volumeKeys.active = false
+      clearTimers() // nobody is left to call them; nothing fires after this
       main.post { Casting.stop() } // JS is gone (a reload): nobody is left to answer the buttons
     }
     OnActivityEntersForeground {
@@ -74,10 +81,35 @@ class TvbeamPlaybackModule : Module(), Casting.Listener, ExtraWindowEventListene
 
     AsyncFunction("stop") { Casting.stop() }.runOnQueue(Queues.MAIN)
 
+    /** Fires `onTimer` with [id] once, [ms] from now. The same id again replaces the one before. */
+    Function("setTimer") { id: Int, ms: Double -> setTimer(id, ms.toLong().coerceAtLeast(0)) }
+
+    /** Idempotent: an id that fired or was cleared is fine. */
+    Function("clearTimer") { id: Int -> clearTimer(id) }
+
     Function("setVolumeKeys") { on: Boolean ->
       volumeKeys.active = on
       if (on) main.post(::watchActivity)
     }
+  }
+
+  private fun setTimer(id: Int, ms: Long) {
+    val run = object : Runnable {
+      override fun run() {
+        val mine = synchronized(timers) { if (timers[id] === this) timers.remove(id) else null }
+        if (mine != null) sendEvent("onTimer", mapOf("id" to id))
+      }
+    }
+    synchronized(timers) { timers.put(id, run) }?.let { main.removeCallbacks(it) }
+    main.postDelayed(run, ms)
+  }
+
+  private fun clearTimer(id: Int) {
+    synchronized(timers) { timers.remove(id) }?.let { main.removeCallbacks(it) }
+  }
+
+  private fun clearTimers() {
+    synchronized(timers) { timers.values.toList().also { timers.clear() } }.forEach { main.removeCallbacks(it) }
   }
 
   private fun watchActivity() {

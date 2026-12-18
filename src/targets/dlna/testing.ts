@@ -6,6 +6,7 @@ import { ST_RENDERER } from '@/net/upnp/ssdp';
 import { utf8 } from '@/net/upnp/testing';
 
 import type { LoadRequest } from '../types';
+import { setTimeout } from '@/platform/timers';
 
 export interface MockTv {
   quirks: Record<string, unknown>;
@@ -39,8 +40,8 @@ export function createLab() {
     try {
       const host = /^http:\/\/([^/]+)/.exec(url)?.[1] ?? '';
       const trouble = wifi.connected ? down.get(host) : 'timeout';
-      if (trouble === 'timeout') await new Promise((r) => setTimeout(r, timeoutMs));
-      else await new Promise((r) => setTimeout(r, 5));
+      if (trouble === 'timeout') await new Promise<void>((r) => setTimeout(r, timeoutMs));
+      else await new Promise<void>((r) => setTimeout(r, 5));
       if (signal?.aborted) throw new LanHttpError('aborted');
       const tv = tvs.get(host);
       if (trouble || !tv) throw new LanHttpError(trouble ?? 'refused');

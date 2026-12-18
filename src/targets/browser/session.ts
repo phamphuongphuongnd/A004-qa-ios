@@ -14,6 +14,7 @@ import {
 } from '../types';
 import type { BrowserLink } from './link';
 import { readReport, type PageItem, type PageReport, type PhoneOrder } from './protocol';
+import { clearInterval, clearTimeout, setInterval, setTimeout, type TimerHandle } from '@/platform/timers';
 
 /** A reload of the page closes and opens the line within a second: not worth a "Reconnecting…". */
 const RELOAD_MS = 1_500;
@@ -60,7 +61,7 @@ export class BrowserSession implements TargetSession {
   private silentSince: number | null = null;
   private closed = false;
   private readonly clock: AwakeClock;
-  private readonly beat: ReturnType<typeof setInterval>;
+  private readonly beat: TimerHandle;
   private readonly offPage: () => void;
   private readyNow!: () => void;
   private readyFailed!: (e: TargetError) => void;

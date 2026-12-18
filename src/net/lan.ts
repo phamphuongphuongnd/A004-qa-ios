@@ -5,6 +5,7 @@ import { LanHttpError, type LanHttp, type LanHttpErrorKind } from './http';
 import { native, type TVBeamNetNative } from './native';
 import type { LanNetwork, SsdpAnswer, WifiState } from './types';
 import { parseSsdp } from './upnp/ssdp';
+import { clearTimeout, setTimeout } from '@/platform/timers';
 
 /** What targets/dlna and sources/mediaServer need on top of the shared contract. */
 export interface LanNetworkPlus extends LanNetwork {

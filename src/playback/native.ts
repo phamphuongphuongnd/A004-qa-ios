@@ -24,6 +24,10 @@ export interface NativePlayback {
   setVolumeKeys(on: boolean): void;
   addListener(event: 'onCommand', listener: (e: { type: string; positionMs?: number | null }) => void): { remove(): void };
   addListener(event: 'onVolumeKey', listener: (e: { step: number }) => void): { remove(): void };
+  /** Android only, and only in builds from 18/12 on: src/platform/timers.ts checks that they are there. */
+  setTimer?(id: number, ms: number): void;
+  clearTimer?(id: number): void;
+  addListener(event: 'onTimer', listener: (e: { id: number }) => void): { remove(): void };
 }
 
 export const nativePlayback = () => requireNativeModule<NativePlayback>('TvbeamPlayback');
